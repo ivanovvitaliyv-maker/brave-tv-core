@@ -1,8 +1,7 @@
 diff --git a/chrome/android/java/AndroidManifest.xml b/chrome/android/java/AndroidManifest.xml
-index 4449bb1a737c9595c1c938c671de91693595df94..b3cc382a499977aaeb895241310d120f93e7d8ec 100644
 --- a/chrome/android/java/AndroidManifest.xml
 +++ b/chrome/android/java/AndroidManifest.xml
-@@ -62,7 +62,9 @@ by a child template that "extends" this file.
+@@ -62,7 +62,9 @@
      <uses-permission-sdk-23 android:name="android.permission.BLUETOOTH_SCAN"
                              android:usesPermissionFlags="neverForLocation"/>
  
@@ -12,14 +11,16 @@ index 4449bb1a737c9595c1c938c671de91693595df94..b3cc382a499977aaeb895241310d120f
      <uses-permission-sdk-23 android:name="android.permission.REORDER_TASKS"/>
  
      <!--  Needed for allowing downloaded APKs to be installed. -->
-@@ -72,11 +74,15 @@ by a child template that "extends" this file.
+@@ -72,11 +74,17 @@
      <uses-permission android:name="android.permission.CAPTURE_KEYBOARD" />
      <uses-permission android:name="android.permission.DOWNLOAD_WITHOUT_NOTIFICATION" />
      <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 +    {% if is_desktop_android == "true" %}
      <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
 +    {% endif %}
++<!--
      <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
++-->
      {% set enable_screen_capture = enable_screen_capture|default(0) %}
      {% if enable_screen_capture == "true" %}
 +<!--
@@ -28,7 +29,7 @@ index 4449bb1a737c9595c1c938c671de91693595df94..b3cc382a499977aaeb895241310d120f
      {% endif %}
      <!-- TODO(crbug.com/40259231): Remove this tools:ignore attribute once it's no longer necessary. -->
      <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" tools:ignore="SystemPermissionTypo" />
-@@ -84,11 +90,17 @@ by a child template that "extends" this file.
+@@ -84,11 +92,17 @@
      <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SHORT_SERVICE" tools:ignore="SystemPermissionTypo" />
      <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
  
@@ -46,7 +47,7 @@ index 4449bb1a737c9595c1c938c671de91693595df94..b3cc382a499977aaeb895241310d120f
      <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
      <!-- Permission to request promoted ongoing status (Live Updates) for Actor task notifications on Android 16+. -->
      <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
-@@ -96,7 +108,7 @@ by a child template that "extends" this file.
+@@ -96,7 +110,7 @@
      <!-- Needed to determine whether an app installed on the device should handle a web navigation.  -->
      <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
  
@@ -55,7 +56,7 @@ index 4449bb1a737c9595c1c938c671de91693595df94..b3cc382a499977aaeb895241310d120f
  
      <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
      <uses-permission android:name="android.permission.RECORD_AUDIO"/>
-@@ -106,12 +118,14 @@ by a child template that "extends" this file.
+@@ -106,12 +120,14 @@
        resizeTo, moveBy}|).
      -->
      <uses-permission android:name="android.permission.REPOSITION_SELF_WINDOWS"/>
@@ -71,7 +72,7 @@ index 4449bb1a737c9595c1c938c671de91693595df94..b3cc382a499977aaeb895241310d120f
  
      <!-- Permission for using Android 14's credential management framework. -->
      <uses-permission android:name="android.permission.CREDENTIAL_MANAGER_QUERY_CANDIDATE_CREDENTIALS"/>
-@@ -173,11 +187,14 @@ by a child template that "extends" this file.
+@@ -173,11 +189,14 @@
      <uses-permission android:name="com.google.android.c2dm.permission.RECEIVE" />
      <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT"/>
  
@@ -86,7 +87,7 @@ index 4449bb1a737c9595c1c938c671de91693595df94..b3cc382a499977aaeb895241310d120f
      {% block extra_uses_permissions %}
      {% endblock %}
  
-@@ -397,6 +414,7 @@ by a child template that "extends" this file.
+@@ -397,6 +416,7 @@
              <intent-filter>
                  <action android:name="com.sec.android.airview.HOVER" />
              </intent-filter>
@@ -94,7 +95,7 @@ index 4449bb1a737c9595c1c938c671de91693595df94..b3cc382a499977aaeb895241310d120f
              <meta-data android:name="android.app.searchable"
                  android:resource="@xml/searchable" />
          </activity-alias>
-@@ -1012,6 +1030,7 @@ by a child template that "extends" this file.
+@@ -1012,6 +1032,7 @@
          </service>
  
          <!-- Quick Action Search widget -->
@@ -102,7 +103,7 @@ index 4449bb1a737c9595c1c938c671de91693595df94..b3cc382a499977aaeb895241310d120f
          <receiver
              android:name="org.chromium.chrome.browser.quickactionsearchwidget.QuickActionSearchWidgetProvider$QuickActionSearchWidgetProviderSearch"
              android:label="@string/quick_action_search_widget_title"
-@@ -1042,6 +1061,7 @@ by a child template that "extends" this file.
+@@ -1042,6 +1063,7 @@
                  android:resource="@xml/quick_action_search_widget_dino_info" />
          </receiver>
  
@@ -110,16 +111,19 @@ index 4449bb1a737c9595c1c938c671de91693595df94..b3cc382a499977aaeb895241310d120f
          <!-- Bookmarks widget -->
          <receiver android:name="com.google.android.apps.chrome.appwidget.bookmarks.BookmarkThumbnailWidgetProvider"
              android:label="@string/bookmark_widget_title"
-@@ -1260,7 +1280,7 @@ by a child template that "extends" this file.
+@@ -1260,9 +1282,9 @@
  
          <service android:name="org.chromium.chrome.browser.media.MediaCaptureNotificationService"
              {% if enable_screen_capture == "true" %}
 -            android:foregroundServiceType="camera|microphone|mediaProjection|mediaPlayback"
-+            android:foregroundServiceType="camera|microphone|mediaPlayback"
++            android:foregroundServiceType="camera|mediaPlayback"
              {% else %}
-             android:foregroundServiceType="camera|microphone"
+-            android:foregroundServiceType="camera|microphone"
++            android:foregroundServiceType="camera"
              {% endif %}
-@@ -1353,6 +1373,7 @@ by a child template that "extends" this file.
+             android:exported="false"/>
+         <service android:name="org.chromium.chrome.browser.GracefulShutdownService"
+@@ -1353,6 +1375,7 @@
            </activity>
          {% endif %}
  

@@ -191,7 +191,7 @@
 </service>
 
 <service android:name="org.chromium.chrome.browser.media.ui.BraveMediaNotificationControllerServices$PlaybackListenerMicService"
-    android:foregroundServiceType="mediaPlayback|microphone" android:exported="false">
+    android:foregroundServiceType="mediaPlayback" android:exported="false">
     <intent-filter>
         <action android:name="android.intent.action.MEDIA_BUTTON" />
     </intent-filter>

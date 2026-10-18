@@ -1,0 +1,11 @@
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/media/MediaCaptureNotificationServiceImpl.java b/chrome/android/java/src/org/chromium/chrome/browser/media/MediaCaptureNotificationServiceImpl.java
+--- a/chrome/android/java/src/org/chromium/chrome/browser/media/MediaCaptureNotificationServiceImpl.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/media/MediaCaptureNotificationServiceImpl.java
+@@ -609,6 +609,7 @@
+     }
+ 
+     private static boolean isBackgroundMediaCapturingEnabled() {
++        if (ActivityCompat.checkSelfPermission(ContextUtils.getApplicationContext(), Manifest.permission.FOREGROUND_SERVICE_MICROPHONE) != PackageManager.PERMISSION_GRANTED) return false;
+         return ContentFeatureMap.isEnabled(
+                 ContentFeatureList.ANDROID_ENABLE_BACKGROUND_MEDIA_CAPTURING);
+     }
