@@ -265,6 +265,7 @@ object TvPresentation {
                 val header = remember { FocusRequester() }
                 val favoritesFocus = remember { FocusRequester() }
                 val recentFocus = remember { FocusRequester() }
+                // Keep Home fully opaque so TV text and focus remain legible on every panel.
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     Column(Modifier.fillMaxSize()) {
                         Column(
