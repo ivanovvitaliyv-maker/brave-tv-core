@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Copyright (c) 2026 brave-tv contributors. MPL-2.0. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="320dp" android:height="180dp"
+    android:width="160dp" android:height="90dp"
     android:viewportWidth="320" android:viewportHeight="180">
     <path android:fillColor="#0B1016" android:pathData="M0,0H320V180H0Z" />
     <path android:fillColor="#9FE8C3" android:pathData="M54,28H120A14,14 0,0 1,134 42V138A14,14 0,0 1,120 152H54A14,14 0,0 1,40 138V42A14,14 0,0 1,54 28Z" />
