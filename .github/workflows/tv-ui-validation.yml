@@ -3,6 +3,7 @@ name: Brave TV UI resource validation
 on:
   push:
     branches:
+      - tv-development
       - ui/material3-minimal-tv
   pull_request:
     branches:
