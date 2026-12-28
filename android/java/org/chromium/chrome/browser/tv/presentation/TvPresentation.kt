@@ -584,6 +584,7 @@ object TvPresentation {
         (view as ComposeView).disposeComposition()
     }
 
+    // Keep the ambient parameter for existing call sites; all TV surfaces now share one Material 3 scheme.
     @Composable
     internal fun Theme(ambient: Boolean = false, content: @Composable () -> Unit) {
         MaterialTheme(
