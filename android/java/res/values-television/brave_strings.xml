@@ -5,4 +5,5 @@
      You can obtain one at https://mozilla.org/MPL/2.0/. -->
 <resources>
     <string name="app_name" translatable="false">Brave TV</string>
+    <string name="brave_tv_home_brand" translatable="false">Brave TV</string>
 </resources>
