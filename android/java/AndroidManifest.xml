@@ -7,7 +7,7 @@
     android:name="org.chromium.chrome.browser.tv.TvLauncher"
     android:targetActivity="org.chromium.chrome.browser.document.ChromeLauncherActivity"
     android:exported="true"
-    android:label="@string/brave_tv_launcher"
+    android:label="@string/app_name"
     android:icon="@drawable/ic_launcher"
     android:banner="@drawable/brave_tv_banner">
     <intent-filter>
