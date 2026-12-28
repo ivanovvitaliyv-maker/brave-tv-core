@@ -56,9 +56,9 @@ jobs:
 
           ns = {"a": "http://schemas.android.com/apk/res/android"}
           launcher = ET.parse(files[0]).getroot()
-          assert launcher.find("a:background", ns) is not None
-          assert launcher.find("a:foreground", ns) is not None
-          assert launcher.find("a:monochrome", ns) is not None
+          assert launcher.find("background") is not None
+          assert launcher.find("foreground") is not None
+          assert launcher.find("monochrome") is not None
 
           banner = ET.parse(files[5]).getroot()
           assert banner.attrib["{http://schemas.android.com/apk/res/android}width"] == "160dp"
