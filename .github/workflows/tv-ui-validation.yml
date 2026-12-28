@@ -69,6 +69,8 @@ jobs:
           strings = ET.parse(files[1]).getroot()
           app_name = strings.find("string[@name='app_name']")
           assert app_name is not None and (app_name.text or "").strip() == "Brave TV"
+          home_brand = strings.find("string[@name='brave_tv_home_brand']")
+          assert home_brand is not None and (home_brand.text or "").strip() == "Brave TV"
 
           manifest = (root / "AndroidManifest.xml").read_text()
           assert 'android:label="@string/app_name"' in manifest
