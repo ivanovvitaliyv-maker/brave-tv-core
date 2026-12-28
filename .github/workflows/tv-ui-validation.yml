@@ -1,0 +1,83 @@
+name: Brave TV UI resource validation
+
+on:
+  push:
+    branches:
+      - ui/material3-minimal-tv
+  pull_request:
+    branches:
+      - tv-development
+    paths:
+      - "android/java/AndroidManifest.xml"
+      - "android/java/res/values-television/**"
+      - "android/java/res/drawable-television-v26/**"
+      - "android/java/brave-res/drawable/brave_tv_*.xml"
+      - "android/java/org/chromium/chrome/browser/tv/presentation/TvPresentation.kt"
+      - ".github/workflows/tv-ui-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-tv-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out only the TV UI and resource files
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            android/java/AndroidManifest.xml
+            android/java/res/values-television
+            android/java/res/drawable-television-v26
+            android/java/brave-res/drawable
+            android/java/org/chromium/chrome/browser/tv/presentation/TvPresentation.kt
+          sparse-checkout-cone-mode: false
+
+      - name: Validate Android XML and TV branding contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib
+          import xml.etree.ElementTree as ET
+
+          root = pathlib.Path("android/java")
+          files = [
+              root / "res/drawable-television-v26/ic_launcher.xml",
+              root / "res/values-television/brave_strings.xml",
+              root / "brave-res/drawable/brave_tv_logo.xml",
+              root / "brave-res/drawable/brave_tv_logo_monochrome.xml",
+              root / "brave-res/drawable/brave_tv_icon.xml",
+              root / "brave-res/drawable/brave_tv_banner.xml",
+          ]
+          for path in files:
+              ET.parse(path)
+
+          ns = {"a": "http://schemas.android.com/apk/res/android"}
+          launcher = ET.parse(files[0]).getroot()
+          assert launcher.find("a:background", ns) is not None
+          assert launcher.find("a:foreground", ns) is not None
+          assert launcher.find("a:monochrome", ns) is not None
+
+          banner = ET.parse(files[5]).getroot()
+          assert banner.attrib["{http://schemas.android.com/apk/res/android}width"] == "160dp"
+          assert banner.attrib["{http://schemas.android.com/apk/res/android}height"] == "90dp"
+          assert banner.attrib["{http://schemas.android.com/apk/res/android}viewportWidth"] == "320"
+          assert banner.attrib["{http://schemas.android.com/apk/res/android}viewportHeight"] == "180"
+
+          strings = ET.parse(files[1]).getroot()
+          app_name = strings.find("string[@name='app_name']")
+          assert app_name is not None and (app_name.text or "").strip() == "Brave TV"
+
+          manifest = (root / "AndroidManifest.xml").read_text()
+          assert 'android:label="@string/app_name"' in manifest
+          assert 'android:banner="@drawable/brave_tv_banner"' in manifest
+
+          presentation = (root / "org/chromium/chrome/browser/tv/presentation/TvPresentation.kt").read_text()
+          for token in ("androidx.tv.material3.MaterialTheme", "Color(0xFF0B1016)",
+                        "Color(0xFF171F29)", "Color(0xFF9FE8C3)"):
+              assert token in presentation, f"Missing design token: {token}"
+          assert "AmbientBackdrop(context, state.wallpaper)" not in presentation
+          print("TV Material 3 source and launcher resources validated.")
+          PY
