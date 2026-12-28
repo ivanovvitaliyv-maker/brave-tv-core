@@ -109,11 +109,11 @@ object TvPresentation {
     const val MAX_HOME_FAVORITES = 6
     const val MAX_HOME_RECENT_TABS = 4
     const val MAX_HOME_BOOKMARK_CANDIDATES = 64
-    internal val backgroundColor = Color(0xFF151719)
-    internal val surface = Color(0xFF25282B)
-    internal val text = Color(0xFFF3EFE7)
-    internal val secondary = Color(0xFFBBB9B3)
-    internal val accent = Color(0xFFC7D8AF)
+    internal val backgroundColor = Color(0xFF0B1016)
+    internal val surface = Color(0xFF171F29)
+    internal val text = Color(0xFFF1F5F9)
+    internal val secondary = Color(0xFFADB8C5)
+    internal val accent = Color(0xFF9FE8C3)
 
     /** UI-thread action state, owned by its native panel; never saved across sessions. */
     class Action @JvmOverloads constructor(
@@ -266,11 +266,6 @@ object TvPresentation {
                 val favoritesFocus = remember { FocusRequester() }
                 val recentFocus = remember { FocusRequester() }
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                    AmbientBackdrop(context, state.wallpaper)
-                    // Fixed scrims bound contrast even over the brightest parts of the photo.
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
-                        Color(0xAD081E1C), Color(0x70091C1B),
-                        Color(0xD1071918), Color(0xFF102825)))))
                     Column(Modifier.fillMaxSize()) {
                         Column(
                             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
@@ -335,7 +330,7 @@ object TvPresentation {
                                 HomeSection(state.recentTitle, state.recentEmpty, state.recentTabs, 4, recent = true, initial = recentFocus)
                             }
                         }
-                        if (attribution.isNotEmpty() || links.isNotEmpty() || state.photoCredit.isNotEmpty()) {
+                        if (attribution.isNotEmpty() || links.isNotEmpty()) {
                             Row(Modifier.fillMaxWidth().padding(start = 40.dp, end = 40.dp,
                                     top = 4.dp, bottom = 12.dp),
                                 horizontalArrangement = Arrangement.spacedBy(20.dp),
@@ -348,9 +343,6 @@ object TvPresentation {
                                         verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         if (attribution.isNotEmpty()) Text(attribution,
                                             modifier = Modifier.padding(end = 20.dp),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp))
-                                        if (state.photoCredit.isNotEmpty()) Text(state.photoCredit,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp))
                                     }
@@ -596,11 +588,18 @@ object TvPresentation {
     internal fun Theme(ambient: Boolean = false, content: @Composable () -> Unit) {
         MaterialTheme(
             colorScheme = darkColorScheme(
-                primary = if (ambient) Color(0xFFDCEBDC) else accent,
-                onPrimary = if (ambient) Color(0xFF19362E) else backgroundColor,
-                background = if (ambient) Color(0xFF142726) else backgroundColor,
-                onBackground = text, surface = if (ambient) Color(0xFF28413E) else surface,
-                onSurface = text, onSurfaceVariant = if (ambient) Color(0xFFD0DFD8) else secondary,
+                primary = accent,
+                onPrimary = Color(0xFF092018),
+                secondary = accent,
+                onSecondary = Color(0xFF092018),
+                background = backgroundColor,
+                onBackground = text,
+                surface = surface,
+                onSurface = text,
+                surfaceVariant = Color(0xFF202B38),
+                onSurfaceVariant = secondary,
+                outline = Color(0xFF465363),
+                surfaceTint = accent,
             ),
             content = {
                 CompositionLocalProvider(
@@ -717,10 +716,10 @@ object TvPresentation {
             contentPadding = if (iconOnly) PaddingValues(0.dp)
                 else PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             colors = ButtonDefaults.colors(
-                containerColor = if (search) text else if (quiet && !current) Color.Transparent
+                containerColor = if (search) Color(0xFF202B38) else if (quiet && !current) Color.Transparent
                     else MaterialTheme.colorScheme.surface,
-                contentColor = if (search) MaterialTheme.colorScheme.background else text,
-                focusedContainerColor = if (search) text else MaterialTheme.colorScheme.primary,
+                contentColor = text,
+                focusedContainerColor = MaterialTheme.colorScheme.primary,
                 focusedContentColor = MaterialTheme.colorScheme.onPrimary,
                 disabledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
                 disabledContentColor = text.copy(alpha = 0.5f),
