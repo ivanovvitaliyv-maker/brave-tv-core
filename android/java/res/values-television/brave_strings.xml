@@ -4,5 +4,5 @@
      License, v. 2.0. If a copy of the MPL was not distributed with this file,
      You can obtain one at https://mozilla.org/MPL/2.0/. -->
 <resources>
-    <string name="app_name" translatable="false">@string/brave_tv_launcher</string>
+    <string name="app_name" translatable="false">Brave TV</string>
 </resources>
