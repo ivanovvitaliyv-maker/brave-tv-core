@@ -1,18 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Copyright (c) 2026 brave-tv contributors. MPL-2.0. -->
+<!-- Copyright (c) 2026 brave-tv contributors.
+     This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this file,
+     You can obtain one at https://mozilla.org/MPL/2.0/. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="160dp" android:height="90dp"
-    android:viewportWidth="320" android:viewportHeight="180">
+    android:width="160dp"
+    android:height="90dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
     <path android:fillColor="#0B1016" android:pathData="M0,0H320V180H0Z" />
-    <path android:fillColor="#9FE8C3" android:pathData="M54,28H120A14,14 0,0 1,134 42V138A14,14 0,0 1,120 152H54A14,14 0,0 1,40 138V42A14,14 0,0 1,54 28Z" />
-    <path android:fillColor="#0B1016" android:pathData="M58,40H116A7,7 0,0 1,123 47V133A7,7 0,0 1,116 140H58A7,7 0,0 1,51 133V47A7,7 0,0 1,58 40Z" />
-    <path android:fillColor="#253342" android:pathData="M51,58H123V66H51Z" />
-    <path android:fillColor="#9FE8C3" android:pathData="M63,48A3,3 0,1 1,63 54A3,3 0,1 1,63 48Z M75,48A3,3 0,1 1,75 54A3,3 0,1 1,75 48Z M87,48A3,3 0,1 1,87 54A3,3 0,1 1,87 48Z M77,82L105,98L93,102L87,116Z" />
-    <path android:fillColor="#F1F5F9"
-        android:pathData="M151,56H168Q183,56 183,69Q183,81 168,84Q187,86 187,100Q187,115 169,115H151Z M158,63V80H168Q176,80 176,71Q176,63 168,63Z M158,87V108H169Q180,108 180,98Q180,87 169,87Z
-            M198,115V56H214Q231,56 231,72Q231,88 214,88H206V115Z M206,63V81H214Q224,81 224,72Q224,63 214,63Z
-            M242,115L225,56H234L248,102L262,56H271L253,115Z
-            M280,56H312V64H300V115H292V64H280Z" />
     <path android:fillColor="#9FE8C3"
-        android:pathData="M153,137H178V144H169V166H162V144H153Z M181,137H189L197,157L205,137H213L201,166H193Z" />
+        android:pathData="M54,28H120A14,14 0,0 1,134 42V138A14,14 0,0 1,120 152H54A14,14 0,0 1,40 138V42A14,14 0,0 1,54 28Z" />
+    <path android:fillColor="#0B1016"
+        android:pathData="M58,40H116A7,7 0,0 1,123 47V133A7,7 0,0 1,116 140H58A7,7 0,0 1,51 133V47A7,7 0,0 1,58 40Z" />
+    <path android:fillColor="#253342" android:pathData="M51,58H123V66H51Z" />
+    <path android:fillColor="#9FE8C3"
+        android:pathData="M63,48A3,3 0,1 1,63 54A3,3 0,1 1,63 48Z M75,48A3,3 0,1 1,75 54A3,3 0,1 1,75 48Z M87,48A3,3 0,1 1,87 54A3,3 0,1 1,87 48Z M77,82L105,98L93,102L87,116Z" />
+    <path android:fillColor="#00000000" android:strokeColor="#F1F5F9"
+        android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M148,108V58 M148,58H163C175,58 175,82 163,82H148 M163,82C178,82 178,108 163,108H148
+            M181,108V58H195C209,58 209,82 195,82H181 M195,82L210,108
+            M215,108L228,58L241,108 M220,89H236
+            M246,58L259,108L272,58
+            M280,58H305 M280,58V108 M280,83H301 M280,108H305" />
+    <path android:fillColor="#00000000" android:strokeColor="#9FE8C3"
+        android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M210,134H248 M229,134V164 M255,134L270,164L285,134" />
 </vector>
