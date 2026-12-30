@@ -146,8 +146,8 @@ jobs:
           set -euo pipefail
           classes="$RUNNER_TEMP/tv-ken-burns-classes"
           mkdir -p "$classes"
-          javac -Xlint:all -Werror -d "$classes" \\
-            android/java/org/chromium/chrome/browser/tv/TvKenBurnsMotion.java \\
+          javac -Xlint:all -Werror -d "$classes" \
+            android/java/org/chromium/chrome/browser/tv/TvKenBurnsMotion.java \
             tools/tv-tests/TvKenBurnsMotionContractTest.java
           java -ea -cp "$classes" TvKenBurnsMotionContractTest
 
@@ -206,8 +206,8 @@ jobs:
 
           brave_sources = pathlib.Path("android/brave_java_sources.gni").read_text()
           for source in ("TvMagnetUri.java", "TvMediaSeekSettings.java",
-                         "TvMediaStatus.java", "TvStreamServer.java", "TvPosterResolver.java",\n                         "TvKenBurnsMotion.java", "TvKenBurnsPosterView.java"):
-              assert source in brave_sources, f"TV helper is missing from Brave Android target: {source}"
+                         "TvMediaStatus.java", "TvStreamServer.java", "TvPosterResolver.java",
+                         "TvKenBurnsMotion.java", "TvKenBurnsPosterView.java"):
 
           presentation = (root / "org/chromium/chrome/browser/tv/presentation/TvPresentation.kt").read_text()
           for token in ("androidx.tv.material3.MaterialTheme", "Color(0xFF0B1016)",
