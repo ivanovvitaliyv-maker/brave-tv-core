@@ -138,6 +138,7 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
     private @Nullable TvDownloadsPanel mDownloadsPanel;
     private @Nullable TvFilterPanel mFilterPanel;
     private @Nullable TvMediaPanel mMediaPanel;
+    private @Nullable TvTorrentPanel mTorrentPanel;
     private final @Nullable ModalDialogManager mModalDialogs;
     private @Nullable ContentView mModalReturnPage;
     private @Nullable TvBrowserSession.Context mModalReturnContext;
@@ -1043,6 +1044,14 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
                 R.string.brave_tv_playback,
                 tab != null && !tab.isNativePage() && tab.getWebContents() != null,
                 context);
+        actions.add(
+                new TvPresentation.Action(
+                        "Magnet stream",
+                        tab != null && !tab.isIncognito(),
+                        () -> showTorrentPanel(context),
+                        0,
+                        R.drawable.brave_tv_playback,
+                        mActivity.getString(R.string.brave_tv_menu_browse)));
         addComposeControl(actions, R.string.brave_tv_home, tab != null, context);
         addComposeControl(actions, R.string.brave_tv_close_tab, tab != null, context);
         actions.add(
@@ -1054,6 +1063,23 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
                         R.drawable.brave_tv_phone,
                         mActivity.getString(R.string.brave_tv_menu_browser)));
         return actions;
+    }
+
+    private void showTorrentPanel(TvBrowserSession.Context context) {
+        if (!isAlive() || !mSession.isCurrentDocument(context)) return;
+        Tab tab = context.tab;
+        if (tab == null || tab.isDestroyed() || tab.isIncognito() || !canAccessTabs(false)) return;
+        if (mTorrentPanel != null) mTorrentPanel.destroy();
+        mTorrentPanel = new TvTorrentPanel(mActivity, tab, this::closeTorrentPanel);
+        mTorrentPanel.show();
+    }
+
+    private void closeTorrentPanel() {
+        if (mTorrentPanel != null) {
+            mTorrentPanel.destroy();
+            mTorrentPanel = null;
+        }
+        returnToControls();
     }
 
     private void addComposeControl(
@@ -1124,6 +1150,7 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
             mMediaPanel.destroy();
             mMediaPanel = null;
         }
+        if (mTorrentPanel != null) mTorrentPanel.dismiss();
         if (mFilterPanel != null) {
             mFilterPanel.destroy();
             mFilterPanel = null;
@@ -2910,6 +2937,10 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
         mTabObserver.destroy();
         mSession.destroy();
         detachCursor();
+        if (mTorrentPanel != null) {
+            mTorrentPanel.destroy();
+            mTorrentPanel = null;
+        }
         dismissDialog();
     }
 
