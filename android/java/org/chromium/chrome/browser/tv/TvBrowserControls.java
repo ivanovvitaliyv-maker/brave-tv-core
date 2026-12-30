@@ -6,6 +6,7 @@
 package org.chromium.chrome.browser.tv;
 
 import android.content.pm.PackageInfo;
+import android.net.Uri;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -69,6 +70,7 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelectorTabModelObserver;
 import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.browser.tv.presentation.TvAddressEditor;
 import org.chromium.chrome.browser.tv.presentation.TvPresentation;
+import org.chromium.chrome.browser.tv.torrent.TorrentStreamEngine;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.bookmarks.BookmarkItem;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
@@ -94,6 +96,7 @@ import org.chromium.url.Origin;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.BooleanSupplier;
 
 /** TV-only adapter around the existing browser UI and the active Chromium content view. */
@@ -138,6 +141,8 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
     private @Nullable TvDownloadsPanel mDownloadsPanel;
     private @Nullable TvFilterPanel mFilterPanel;
     private @Nullable TvMediaPanel mMediaPanel;
+    private @Nullable TorrentPanel mTorrentPanel;
+    private String mTorrentStatusSummary = "";
     private final @Nullable ModalDialogManager mModalDialogs;
     private @Nullable ContentView mModalReturnPage;
     private @Nullable TvBrowserSession.Context mModalReturnContext;
@@ -1043,6 +1048,14 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
                 R.string.brave_tv_playback,
                 tab != null && !tab.isNativePage() && tab.getWebContents() != null,
                 context);
+        actions.add(
+                new TvPresentation.Action(
+                        "Magnet stream",
+                        tab != null && !tab.isIncognito(),
+                        () -> showTorrentPanel(context),
+                        0,
+                        R.drawable.brave_tv_playback,
+                        mActivity.getString(R.string.brave_tv_menu_browse)));
         addComposeControl(actions, R.string.brave_tv_home, tab != null, context);
         addComposeControl(actions, R.string.brave_tv_close_tab, tab != null, context);
         actions.add(
@@ -1054,6 +1067,32 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
                         R.drawable.brave_tv_phone,
                         mActivity.getString(R.string.brave_tv_menu_browser)));
         return actions;
+    }
+
+    private void showTorrentPanel(TvBrowserSession.Context context) {
+        if (!isAlive() || !mSession.isCurrentDocument(context)) return;
+        Tab tab = context.tab;
+        if (tab == null || tab.isDestroyed() || tab.isIncognito() || !canAccessTabs(false)) return;
+        if (mTorrentPanel != null) mTorrentPanel.destroy();
+        mTorrentPanel = new TorrentPanel(tab, this::closeTorrentPanel);
+        mTorrentPanel.show();
+    }
+
+    private void stopTorrentStream() {
+        if (mTorrentPanel != null) {
+            mTorrentPanel.stopStream();
+        } else {
+            mTorrentStatusSummary = "";
+            if (mMediaPanel != null) mMediaPanel.setTorrentStatus("");
+        }
+    }
+
+    private void closeTorrentPanel() {
+        if (mTorrentPanel != null) {
+            mTorrentPanel.destroy();
+            mTorrentPanel = null;
+        }
+        returnToControls();
     }
 
     private void addComposeControl(
@@ -1124,6 +1163,7 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
             mMediaPanel.destroy();
             mMediaPanel = null;
         }
+        if (mTorrentPanel != null) mTorrentPanel.dismiss();
         if (mFilterPanel != null) {
             mFilterPanel.destroy();
             mFilterPanel = null;
@@ -2726,8 +2766,16 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
             Tab tab = mActivity.getActivityTab();
             WebContents contents = tab == null ? null : tab.getWebContents();
             if (tab == null || contents == null || tab.isNativePage()) return;
-            mMediaPanel = new TvMediaPanel(mActivity, tab, contents, this::returnToControls);
+            mMediaPanel =
+                    new TvMediaPanel(
+                            mActivity,
+                            tab,
+                            contents,
+                            mTorrentStatusSummary,
+                            this::stopTorrentStream,
+                            this::returnToControls);
             mMediaPanel.show();
+            mMediaPanel.setTorrentStatus(mTorrentStatusSummary);
         } else if (action == R.string.brave_tv_close_tab) {
             mActivity.onMenuOrKeyboardAction(R.id.close_tab, false);
         } else {
@@ -2910,7 +2958,344 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
         mTabObserver.destroy();
         mSession.destroy();
         detachCursor();
+        if (mTorrentPanel != null) {
+            mTorrentPanel.destroy();
+            mTorrentPanel = null;
+        }
         dismissDialog();
+    }
+
+    /** VPN integration is supplied from the private Proton workspace; fail closed by default. */
+    public interface TorrentVpnProtectionProvider {
+        boolean isConnectedAndProtectingProcess();
+    }
+
+    private static volatile TorrentVpnProtectionProvider sTorrentVpnProtectionProvider = () -> false;
+
+    public static void setTorrentVpnProtectionProvider(TorrentVpnProtectionProvider provider) {
+        sTorrentVpnProtectionProvider = provider == null ? () -> false : provider;
+    }
+
+    private static boolean isTorrentVpnReady() {
+        try {
+            return sTorrentVpnProtectionProvider.isConnectedAndProtectingProcess();
+        } catch (RuntimeException exception) {
+            return false;
+        }
+    }
+
+    /** Magnet UI and stream lifetime are owned by this browser-controls instance. */
+    private final class TorrentPanel {
+        private final Tab mTorrentTab;
+        private final Runnable mOnClose;
+        private final TabObserver mTorrentTabObserver;
+        private @Nullable AlertDialog mPanelDialog;
+        private @Nullable TvAddressEditor.State mEditorState;
+        private @Nullable TvPresentation.Description mStatusText;
+        private @Nullable TorrentStreamEngine mEngine;
+        private String mStreamUrl = "";
+        private boolean mPanelDestroyed;
+
+        TorrentPanel(Tab tab, Runnable onClose) {
+            mTorrentTab = tab;
+            mOnClose = onClose;
+            mTorrentTabObserver =
+                    new TabObserver() {
+                        @Override
+                        public void onHidden(Tab hiddenTab, @TabHidingType int type) {
+                            closeEngine();
+                        }
+
+                        @Override
+                        public void onDestroyed(Tab destroyedTab) {
+                            destroy();
+                        }
+
+                        @Override
+                        public void onDidFinishNavigationInPrimaryMainFrame(
+                                Tab observedTab, NavigationHandle navigation) {
+                            if (navigation.hasCommitted()
+                                    && !navigation.isSameDocument()
+                                    && !mStreamUrl.equals(navigation.getUrl().getSpec())) {
+                                closeEngine();
+                            }
+                        }
+                    };
+            tab.addObserver(mTorrentTabObserver);
+        }
+
+        void show() {
+            if (isUsable()) showEditor();
+        }
+
+        /** Dismisses only the panel; active playback keeps its torrent session and loopback server. */
+        void dismiss() {
+            if (mPanelDialog != null) {
+                AlertDialog dialog = mPanelDialog;
+                mPanelDialog = null;
+                dialog.dismiss();
+            }
+        }
+
+        void destroy() {
+            if (mPanelDestroyed) return;
+            mPanelDestroyed = true;
+            dismiss();
+            closeEngine();
+            mTorrentTab.removeObserver(mTorrentTabObserver);
+        }
+
+        private boolean isUsable() {
+            return !mPanelDestroyed
+                    && isAlive()
+                    && !mTorrentTab.isDestroyed()
+                    && mActivity.getActivityTab() == mTorrentTab
+                    && !mTorrentTab.isIncognito();
+        }
+
+        private void showEditor() {
+            dismiss();
+            TvAddressEditor.State state = new TvAddressEditor.State("");
+            mEditorState = state;
+            TvAddressEditor.Labels labels =
+                    new TvAddressEditor.Labels(
+                            "Open magnet link",
+                            "Paste a magnet link to stream a video.",
+                            "Continue",
+                            "Clear",
+                            "Cancel",
+                            "",
+                            "magnet:?xt=urn:btih:…",
+                            "Magnet link is too long.");
+            View content =
+                    TvAddressEditor.create(
+                            mActivity,
+                            state,
+                            labels,
+                            ignored -> {},
+                            input -> validateAndConfirm(input),
+                            mOnClose);
+            AlertDialog dialog =
+                    new AlertDialog.Builder(mActivity)
+                            .setView(content)
+                            .setOnCancelListener(ignored -> mOnClose.run())
+                            .create();
+            dialog.setOnDismissListener(
+                    ignored -> {
+                        if (mPanelDialog == dialog) {
+                            mPanelDialog = null;
+                            mEditorState = null;
+                        }
+                        state.clear();
+                        TvPresentation.dispose(content);
+                    });
+            dialog.setCanceledOnTouchOutside(false);
+            mPanelDialog = dialog;
+            dialog.show();
+            Window window = dialog.getWindow();
+            if (window != null) {
+                window.setBackgroundDrawableResource(android.R.color.transparent);
+                window.setGravity(Gravity.CENTER);
+                window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+                window.clearFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
+                var metrics = mActivity.getResources().getDisplayMetrics();
+                window.setLayout(
+                        Math.min(
+                                Math.round(700 * metrics.density),
+                                Math.round(metrics.widthPixels * 0.92f)),
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+            }
+        }
+
+        private void validateAndConfirm(String input) {
+            if (!isUsable()) return;
+            TvMagnetUri parsed = TvMagnetUri.parse(input);
+            if (parsed == null) {
+                if (mEditorState != null) mEditorState.setError("This magnet link is not supported.");
+                return;
+            }
+            String safeMagnet = buildSafeMagnetUri(parsed);
+            dismiss();
+            showConsent(safeMagnet, parsed.getDisplayName());
+        }
+
+        private String buildSafeMagnetUri(TvMagnetUri parsed) {
+            StringBuilder result =
+                    new StringBuilder("magnet:?xt=").append(Uri.encode(parsed.getExactTopic()));
+            if (!parsed.getDisplayName().isEmpty()) {
+                result.append("&dn=").append(Uri.encode(parsed.getDisplayName()));
+            }
+            for (String tracker : parsed.getTrackers()) {
+                result.append("&tr=").append(Uri.encode(tracker));
+            }
+            return result.toString();
+        }
+
+        private void showConsent(String magnet, String displayName) {
+            String title = displayName.isEmpty() ? "Torrent video" : displayName;
+            List<TvPresentation.PanelEntry> entries = new ArrayList<>();
+            entries.add(new TvPresentation.Description(title, true));
+            entries.add(
+                    new TvPresentation.Description(
+                            "BitTorrent may upload pieces from this device to other peers. "
+                                    + "Only stream content you have permission to access.",
+                            false));
+            entries.add(
+                    new TvPresentation.Description(
+                            isTorrentVpnReady()
+                                    ? "Proton VPN protection is active."
+                                    : "A connected Proton VPN tunnel is required before any torrent traffic.",
+                            true));
+            entries.add(
+                    new TvPresentation.ActionRow(
+                            List.of(
+                                    new TvPresentation.Action(
+                                            "Start stream", true, () -> startEngine(magnet), 1),
+                                    new TvPresentation.Action("Cancel", true, mOnClose, 2))));
+            showPanel(
+                    "Start torrent stream",
+                    "Private, VPN-protected playback",
+                    entries,
+                    1,
+                    mOnClose);
+        }
+
+        private void startEngine(String magnet) {
+            if (!isUsable()) return;
+            dismiss();
+            closeEngine();
+            List<TvPresentation.PanelEntry> entries = new ArrayList<>();
+            mStatusText = new TvPresentation.Description("Resolving magnet link…", true);
+            entries.add(mStatusText);
+            entries.add(
+                    new TvPresentation.ActionRow(
+                            List.of(new TvPresentation.Action("Cancel", true, mOnClose, 2))));
+            showPanel("Torrent stream", "Preparing video", entries, 2, mOnClose);
+
+            mEngine = new TorrentStreamEngine(mActivity, TvBrowserControls::isTorrentVpnReady);
+            mEngine.start(
+                    magnet,
+                    true,
+                    new TorrentStreamEngine.Listener() {
+                        @Override
+                        public void onStatus(TorrentStreamEngine.Status status) {
+                            if (mPanelDestroyed || mStatusText == null) return;
+                            String progress =
+                                    String.format(
+                                            Locale.ROOT,
+                                            "%s · %d%% · %s/s · %d peers",
+                                            status.title,
+                                            Math.round(status.progress * 100f),
+                                            formatRate(status.downloadBytesPerSecond),
+                                            status.peers);
+                            mStatusText.setText(progress);
+                            mTorrentStatusSummary =
+                                    String.format(
+                                            Locale.ROOT,
+                                            "Torrent %d%% · %s/s",
+                                            Math.round(status.progress * 100f),
+                                            formatRate(status.downloadBytesPerSecond));
+                            if (mMediaPanel != null) {
+                                mMediaPanel.setTorrentStatus(mTorrentStatusSummary);
+                            }
+                        }
+
+                        @Override
+                        public void onStreamReady(String url, String title, long sizeBytes) {
+                            if (!isUsable()) {
+                                closeEngine();
+                                return;
+                            }
+                            mStreamUrl = url;
+                            mTorrentStatusSummary = "Torrent streaming";
+                            if (mMediaPanel != null) {
+                                mMediaPanel.setTorrentStatus(mTorrentStatusSummary);
+                            }
+                            dismiss();
+                            mTorrentTab.loadUrl(new LoadUrlParams(url));
+                        }
+
+                        @Override
+                        public void onError(String message) {
+                            if (mPanelDestroyed || mStatusText == null) return;
+                            mStatusText.setText(message);
+                            mTorrentStatusSummary =
+                                    message.toLowerCase(Locale.ROOT).contains("vpn")
+                                            ? "Torrent paused · VPN required"
+                                            : "Torrent error";
+                            if (mMediaPanel != null) {
+                                mMediaPanel.setTorrentStatus(mTorrentStatusSummary);
+                            }
+                        }
+                    });
+        }
+
+        private String formatRate(int bytesPerSecond) {
+            if (bytesPerSecond >= 1024 * 1024) {
+                return String.format(
+                        Locale.ROOT, "%.1f MB", bytesPerSecond / (1024f * 1024f));
+            }
+            if (bytesPerSecond >= 1024) {
+                return String.format(Locale.ROOT, "%.0f KB", bytesPerSecond / 1024f);
+            }
+            return bytesPerSecond + " B";
+        }
+
+        private void showPanel(
+                String title,
+                String subtitle,
+                List<TvPresentation.PanelEntry> entries,
+                int preferredKey,
+                Runnable onCancel) {
+            View content =
+                    TvPresentation.panel(
+                            mActivity,
+                            title,
+                            subtitle,
+                            mActivity.getString(R.string.brave_tv_panel_back_hint),
+                            List.copyOf(entries),
+                            preferredKey,
+                            false,
+                            () -> {});
+            AlertDialog dialog =
+                    new AlertDialog.Builder(mActivity)
+                            .setView(content)
+                            .setOnCancelListener(ignored -> onCancel.run())
+                            .create();
+            dialog.setOnDismissListener(
+                    ignored -> {
+                        if (mPanelDialog == dialog) mPanelDialog = null;
+                        TvPresentation.dispose(content);
+                    });
+            dialog.setCanceledOnTouchOutside(false);
+            mPanelDialog = dialog;
+            dialog.show();
+            Window window = dialog.getWindow();
+            if (window != null) {
+                window.setBackgroundDrawableResource(android.R.color.transparent);
+                window.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+                var metrics = mActivity.getResources().getDisplayMetrics();
+                window.setLayout(
+                        Math.min(
+                                Math.round(540 * metrics.density),
+                                Math.round(metrics.widthPixels * 0.92f)),
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+            }
+        }
+
+        void stopStream() {
+            closeEngine();
+            mStreamUrl = "";
+        }
+
+        private void closeEngine() {
+            if (mEngine != null) {
+                mEngine.close();
+                mEngine = null;
+            }
+            mTorrentStatusSummary = "";
+            if (mMediaPanel != null) mMediaPanel.setTorrentStatus("");
+        }
     }
 
     private static final class Cursor extends Drawable {
