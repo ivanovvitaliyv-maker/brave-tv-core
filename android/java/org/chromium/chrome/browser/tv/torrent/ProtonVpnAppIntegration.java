@@ -139,7 +139,7 @@ public final class ProtonVpnAppIntegration implements JlibtorrentTorrentEngine.N
     public boolean openOfficialInstallPage(Activity activity) {
         if (activity == null) return false;
         Intent intent = new Intent(
-                Intent.ACTION_VIEW, Uri.parse("https://protonvpn.com/download-androidtv"));
+                Intent.ACTION_VIEW, Uri.parse("https://protonvpn.com/download-androidtvtv"));
         try {
             activity.startActivity(intent);
             return true;
