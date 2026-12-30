@@ -1,6 +1,6 @@
 package org.chromium.chrome.browser.tv.torrent;
 
-/** Host-JVM transition tests for the adaptive VPN policy. */
+/** Host-JVM tests for playback-scoped VPN transitions. */
 public final class AdaptiveVpnPolicyTest {
     private static void check(boolean value, String message) {
         if (!value) throw new AssertionError(message);
@@ -8,39 +8,27 @@ public final class AdaptiveVpnPolicyTest {
 
     public static void main(String[] args) {
         AdaptiveVpnPolicy policy = new AdaptiveVpnPolicy();
-        check(policy.onDownloadRate(0) == AdaptiveVpnPolicy.Action.NONE,
-                "monitoring must not begin before playback");
-        check(policy.onPlaybackStarted(true) == AdaptiveVpnPolicy.Action.DISCONNECT_VPN,
-                "an already-active VPN is disconnected only after playback starts");
-        check(policy.onPlaybackStarted(true) == AdaptiveVpnPolicy.Action.NONE,
-                "playback start is handled once");
-        check(policy.onDownloadRate(80 * 1024L) == AdaptiveVpnPolicy.Action.NONE,
-                "healthy direct throughput keeps VPN off");
-        check(policy.onDownloadRate(49_000L) == AdaptiveVpnPolicy.Action.NONE,
-                "one low sample is not enough to switch");
-        check(policy.onDownloadRate(51_000L) == AdaptiveVpnPolicy.Action.NONE,
-                "a recovered sample resets the low-speed streak");
-        check(policy.onDownloadRate(20_000L) == AdaptiveVpnPolicy.Action.NONE,
-                "first consecutive low sample does not switch");
-        check(policy.onDownloadRate(30_000L) == AdaptiveVpnPolicy.Action.NONE,
-                "second consecutive low sample does not switch");
-        check(policy.onDownloadRate(40_000L) == AdaptiveVpnPolicy.Action.CONNECT_VPN,
-                "third consecutive sample below 50 KB/s connects VPN");
-        check(policy.isConnectRequested(), "connect transition is latched");
-        check(policy.onDownloadRate(0) == AdaptiveVpnPolicy.Action.NONE,
-                "VPN is not repeatedly toggled while connection is pending");
-        check(policy.onDownloadRate(900_000L) == AdaptiveVpnPolicy.Action.NONE,
-                "recovered throughput never turns VPN back off in the same session");
+        check(policy.shouldKeepVpnOff() == false, "VPN policy is idle before buffering");
+        check(policy.onBufferingStarted(true) == AdaptiveVpnPolicy.Action.DISCONNECT_VPN,
+                "active VPN is disconnected as soon as buffering starts");
+        check(policy.shouldKeepVpnOff(), "VPN remains off during buffering and playback");
+        check(policy.onBufferingStarted(true) == AdaptiveVpnPolicy.Action.NONE,
+                "buffering transition occurs only once");
+        check(policy.onSessionEnded() == AdaptiveVpnPolicy.Action.RESTORE_PREVIOUS_VPN,
+                "previous VPN state is restored after the session ends");
+        check(!policy.shouldKeepVpnOff(), "session end releases VPN-off hold");
+        check(policy.onSessionEnded() == AdaptiveVpnPolicy.Action.NONE,
+                "VPN restore action is emitted only once");
+        check(policy.onBufferingStarted(true) == AdaptiveVpnPolicy.Action.NONE,
+                "ended session cannot restart");
 
-        AdaptiveVpnPolicy alreadyDirect = new AdaptiveVpnPolicy();
-        check(alreadyDirect.onPlaybackStarted(false) == AdaptiveVpnPolicy.Action.NONE,
-                "already-direct playback leaves VPN untouched");
-        check(alreadyDirect.onDownloadRate(1) == AdaptiveVpnPolicy.Action.NONE,
-                "first low sample waits");
-        alreadyDirect.stop();
-        check(alreadyDirect.onDownloadRate(1) == AdaptiveVpnPolicy.Action.NONE,
-                "stopped sessions cannot trigger a VPN connection");
+        AdaptiveVpnPolicy directSession = new AdaptiveVpnPolicy();
+        check(directSession.onBufferingStarted(false) == AdaptiveVpnPolicy.Action.NONE,
+                "already-disconnected VPN requires no transition");
+        check(directSession.shouldKeepVpnOff(), "VPN stays off for an already-direct session");
+        check(directSession.onSessionEnded() == AdaptiveVpnPolicy.Action.NONE,
+                "do not turn on a VPN that was off before playback");
 
-        System.out.println("Adaptive VPN policy: 14 assertions passed.");
+        System.out.println("Playback-scoped VPN policy: 11 assertions passed.");
     }
 }
