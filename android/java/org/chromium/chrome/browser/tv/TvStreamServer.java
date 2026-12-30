@@ -107,7 +107,10 @@ public final class TvStreamServer implements AutoCloseable {
     public void unregister(String streamUrl) {
         if (streamUrl == null) return;
         String prefix = "http://127.0.0.1:" + mServer.getLocalPort() + "/" + mToken + "/";
-        if (streamUrl.startsWith(prefix)) mEntries.remove(streamUrl.substring(prefix.length()));
+        if (streamUrl.startsWith(prefix)) {
+            Entry removed = mEntries.remove(streamUrl.substring(prefix.length()));
+            if (removed != null) removed.source.close();
+        }
     }
 
     private void acceptLoop() {
@@ -338,6 +341,7 @@ public final class TvStreamServer implements AutoCloseable {
         mClosed = true;
         try { mServer.close(); } catch (IOException ignored) {}
         mWorkers.shutdownNow();
+        for (Entry entry : mEntries.values()) entry.source.close();
         mEntries.clear();
         closeQuietly(null);
     }
