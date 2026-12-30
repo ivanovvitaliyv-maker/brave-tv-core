@@ -142,6 +142,7 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
     private @Nullable TvFilterPanel mFilterPanel;
     private @Nullable TvMediaPanel mMediaPanel;
     private @Nullable TorrentPanel mTorrentPanel;
+    private String mTorrentStatusSummary = "";
     private final @Nullable ModalDialogManager mModalDialogs;
     private @Nullable ContentView mModalReturnPage;
     private @Nullable TvBrowserSession.Context mModalReturnContext;
@@ -2758,6 +2759,7 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
             if (tab == null || contents == null || tab.isNativePage()) return;
             mMediaPanel = new TvMediaPanel(mActivity, tab, contents, this::returnToControls);
             mMediaPanel.show();
+            mMediaPanel.setTorrentStatus(mTorrentStatusSummary);
         } else if (action == R.string.brave_tv_close_tab) {
             mActivity.onMenuOrKeyboardAction(R.id.close_tab, false);
         } else {
@@ -3162,14 +3164,24 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
                         @Override
                         public void onStatus(TorrentStreamEngine.Status status) {
                             if (mPanelDestroyed || mStatusText == null) return;
-                            mStatusText.setText(
+                            String progress =
                                     String.format(
                                             Locale.ROOT,
                                             "%s · %d%% · %s/s · %d peers",
                                             status.title,
                                             Math.round(status.progress * 100f),
                                             formatRate(status.downloadBytesPerSecond),
-                                            status.peers));
+                                            status.peers);
+                            mStatusText.setText(progress);
+                            mTorrentStatusSummary =
+                                    String.format(
+                                            Locale.ROOT,
+                                            "Torrent %d%% · %s/s",
+                                            Math.round(status.progress * 100f),
+                                            formatRate(status.downloadBytesPerSecond));
+                            if (mMediaPanel != null) {
+                                mMediaPanel.setTorrentStatus(mTorrentStatusSummary);
+                            }
                         }
 
                         @Override
@@ -3179,6 +3191,10 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
                                 return;
                             }
                             mStreamUrl = url;
+                            mTorrentStatusSummary = "Torrent streaming";
+                            if (mMediaPanel != null) {
+                                mMediaPanel.setTorrentStatus(mTorrentStatusSummary);
+                            }
                             dismiss();
                             mTorrentTab.loadUrl(new LoadUrlParams(url));
                         }
@@ -3187,6 +3203,13 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
                         public void onError(String message) {
                             if (mPanelDestroyed || mStatusText == null) return;
                             mStatusText.setText(message);
+                            mTorrentStatusSummary =
+                                    message.toLowerCase(Locale.ROOT).contains("vpn")
+                                            ? "Torrent paused · VPN required"
+                                            : "Torrent error";
+                            if (mMediaPanel != null) {
+                                mMediaPanel.setTorrentStatus(mTorrentStatusSummary);
+                            }
                         }
                     });
         }
@@ -3249,6 +3272,8 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
                 mEngine.close();
                 mEngine = null;
             }
+            mTorrentStatusSummary = "";
+            if (mMediaPanel != null) mMediaPanel.setTorrentStatus("");
         }
     }
 
