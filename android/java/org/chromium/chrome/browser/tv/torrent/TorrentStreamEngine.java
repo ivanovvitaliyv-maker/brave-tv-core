@@ -496,18 +496,18 @@ public final class TorrentStreamEngine implements AutoCloseable {
 
     private static boolean isVideoFile(String name) {
         String lower = name.toLowerCase(Locale.ROOT);
-        return lower.endsWith(".mp4") || lower.endsWith(".m4v") || lower.endsWith(".mkv")
-                || lower.endsWith(".webm") || lower.endsWith(".mov") || lower.endsWith(".avi")
-                || lower.endsWith(".ts") || lower.endsWith(".m2ts");
+        // Keep this first browser-native player path to formats Chromium reliably recognizes.
+        // Matroska, AVI and MPEG-TS are reserved for the later Media3/ExoPlayer integration.
+        return lower.endsWith(".mp4")
+                || lower.endsWith(".m4v")
+                || lower.endsWith(".webm")
+                || lower.endsWith(".ogv");
     }
 
     private static String mimeType(String name) {
         String lower = name.toLowerCase(Locale.ROOT);
         if (lower.endsWith(".webm")) return "video/webm";
-        if (lower.endsWith(".mkv")) return "video/x-matroska";
-        if (lower.endsWith(".mov")) return "video/quicktime";
-        if (lower.endsWith(".avi")) return "video/x-msvideo";
-        if (lower.endsWith(".ts") || lower.endsWith(".m2ts")) return "video/mp2t";
+        if (lower.endsWith(".ogv")) return "video/ogg";
         return "video/mp4";
     }
 
