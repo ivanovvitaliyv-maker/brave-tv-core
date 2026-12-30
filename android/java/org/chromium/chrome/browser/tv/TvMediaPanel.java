@@ -151,7 +151,7 @@ final class TvMediaPanel {
                                 if (!isUsable()) return;
                                 mPositionLabel =
                                         position == null
-                                                ? "Position unavailable"
+                                                ? mActivity.getString(R.string.brave_tv_media_position_unavailable)
                                                 : TvMediaStatus.formatPosition(
                                                         position.getDuration(),
                                                         position.getPosition(),
@@ -213,8 +213,13 @@ final class TvMediaPanel {
         mPositionInfo.setText(label);
     }
 
-    private static String seekIntervalLabel(int seconds) {
-        return "Seek interval · " + seconds + "s";
+    private String seekIntervalLabel(int seconds) {
+        return mActivity.getString(R.string.brave_tv_media_seek_interval, seconds);
+    }
+
+    private String seekOptionLabel(int seconds) {
+        String label = mActivity.getString(R.string.brave_tv_media_seek_seconds, seconds);
+        return (seconds == mSeekIntervalSeconds ? "✓  " : "") + label;
     }
 
     private void showSeekPicker() {
@@ -225,11 +230,12 @@ final class TvMediaPanel {
         }
         TvBrowserPanel picker =
                 new TvBrowserPanel(
-                        mActivity, "Seek interval", "Choose how far each skip moves",
+                        mActivity,
+                        mActivity.getString(R.string.brave_tv_media_seek_interval_title),
+                        mActivity.getString(R.string.brave_tv_media_seek_interval_description),
                         R.string.brave_tv_play);
         for (int seconds : TvMediaSeekInterval.OPTIONS_SECONDS) {
-            String label = (seconds == mSeekIntervalSeconds ? "✓  " : "") + seconds + " seconds";
-            picker.addItem(label, seconds, () -> setSeekInterval(seconds));
+            picker.addItem(seekOptionLabel(seconds), seconds, () -> setSeekInterval(seconds));
         }
         mDialog = picker.show(this::show);
     }
