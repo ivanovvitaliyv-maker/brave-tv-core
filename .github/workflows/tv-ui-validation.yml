@@ -6,6 +6,7 @@ on:
       - tv-development
       - ui/material3-minimal-tv
       - feature/tv-magnet-uri-foundation
+      - feature/torrent-stream-tv-controls
   pull_request:
     branches:
       - tv-development
@@ -19,6 +20,12 @@ on:
       - "android/java/org/chromium/chrome/browser/tv/TvRemoteInput.java"
       - "android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java"
       - "android/java/org/chromium/chrome/browser/tv/TvMediaPanel.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvBrowserControls.java"
+      - "android/java/org/chromium/chrome/browser/tv/torrent/TorrentStreamEngine.java"
+      - "android/java/org/chromium/chrome/browser/tv/presentation/BUILD.gn"
+      - "third_party/android_deps/BUILD.gn"
+      - "tools/download_jlibtorrent_android.py"
+      - "DEPS"
       - "android/java/org/chromium/chrome/browser/tv/TvMediaSeekInterval.java"
       - "tools/tv-tests/TvMediaSeekIntervalContractTest.java"
       - "android/java/org/chromium/chrome/browser/tv/TvMediaStatus.java"
