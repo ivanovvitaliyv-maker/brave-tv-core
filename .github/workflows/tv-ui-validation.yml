@@ -23,6 +23,9 @@ on:
       - "android/java/org/chromium/chrome/browser/tv/TvMediaSeekSettings.java"
       - "android/java/org/chromium/chrome/browser/tv/TvStreamServer.java"
       - "android/java/org/chromium/chrome/browser/tv/TvPosterResolver.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvKenBurnsMotion.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvKenBurnsPosterView.java"
+      - "tools/tv-tests/TvKenBurnsMotionContractTest.java"
       - "android/brave_java_sources.gni"
       - "tools/tv-tests/TvStreamServerContractTest.java"
       - "tools/tv-tests/TvPosterResolverContractTest.java"
@@ -58,6 +61,8 @@ jobs:
             android/java/org/chromium/chrome/browser/tv/TvMediaSeekSettings.java
             android/java/org/chromium/chrome/browser/tv/TvStreamServer.java
             android/java/org/chromium/chrome/browser/tv/TvPosterResolver.java
+            android/java/org/chromium/chrome/browser/tv/TvKenBurnsMotion.java
+            android/java/org/chromium/chrome/browser/tv/TvKenBurnsPosterView.java
             android/brave_java_sources.gni
             android/javatests/org/chromium/chrome/browser/tv/TvPresentationTest.java
             tools/tv-tests
@@ -135,6 +140,17 @@ jobs:
             tools/tv-tests/TvPosterResolverContractTest.java
           java -ea -cp "$classes" TvPosterResolverContractTest
 
+      - name: Run bounded poster-only Ken Burns motion contract tests on the host JVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          classes="$RUNNER_TEMP/tv-ken-burns-classes"
+          mkdir -p "$classes"
+          javac -Xlint:all -Werror -d "$classes" \\
+            android/java/org/chromium/chrome/browser/tv/TvKenBurnsMotion.java \\
+            tools/tv-tests/TvKenBurnsMotionContractTest.java
+          java -ea -cp "$classes" TvKenBurnsMotionContractTest
+
       - name: Validate Android XML and TV branding contracts
         shell: bash
         run: |
@@ -190,7 +206,7 @@ jobs:
 
           brave_sources = pathlib.Path("android/brave_java_sources.gni").read_text()
           for source in ("TvMagnetUri.java", "TvMediaSeekSettings.java",
-                         "TvMediaStatus.java", "TvStreamServer.java", "TvPosterResolver.java"):
+                         "TvMediaStatus.java", "TvStreamServer.java", "TvPosterResolver.java",\n                         "TvKenBurnsMotion.java", "TvKenBurnsPosterView.java"):
               assert source in brave_sources, f"TV helper is missing from Brave Android target: {source}"
 
           presentation = (root / "org/chromium/chrome/browser/tv/presentation/TvPresentation.kt").read_text()
