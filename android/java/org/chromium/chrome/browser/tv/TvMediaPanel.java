@@ -43,6 +43,7 @@ final class TvMediaPanel {
     private final TvPresentation.Action mBackward;
     private final TvPresentation.Action mForward;
     private final TvPresentation.Action mSeekInterval;
+    private @Nullable TvPresentation.Action mStopTorrent;
     private final TvPresentation.Action mControls;
     private @Nullable AlertDialog mDialog;
     private Set<Integer> mActions = Set.of();
@@ -76,11 +77,18 @@ final class TvMediaPanel {
                 }
             };
 
-    TvMediaPanel(BraveActivity activity, Tab tab, WebContents contents, Runnable onClose) {
+    TvMediaPanel(
+            BraveActivity activity,
+            Tab tab,
+            WebContents contents,
+            String torrentStatus,
+            Runnable onStopTorrent,
+            Runnable onClose) {
         mActivity = activity;
         mTab = tab;
         mWebContents = contents;
         mOnClose = onClose;
+        mTorrentStatus = torrentStatus == null ? "" : torrentStatus;
         SharedPreferences preferences =
                 activity.getSharedPreferences("brave_tv_media", android.content.Context.MODE_PRIVATE);
         mSeekIntervalSeconds =
@@ -106,7 +114,12 @@ final class TvMediaPanel {
         mSeekInterval =
                 mPanel.addItem(
                         seekIntervalLabel(mSeekIntervalSeconds), 0, this::showSeekPicker);
+        mStopTorrent =
+                mTorrentStatus.isEmpty()
+                        ? null
+                        : mPanel.addItem("Stop torrent", 0, onStopTorrent);
         mControls = mPanel.addAction(R.string.brave_tv_controls, true, onClose);
+        updatePositionLabel();
         // Registration immediately replays cached state, so build the buttons first.
         mObserver =
                 mSession == null
@@ -187,6 +200,7 @@ final class TvMediaPanel {
     public void setTorrentStatus(String status) {
         if (!isUsable()) return;
         mTorrentStatus = status == null ? "" : status;
+        if (mStopTorrent != null) mStopTorrent.setEnabled(!mTorrentStatus.isEmpty());
         updatePositionLabel();
     }
 
