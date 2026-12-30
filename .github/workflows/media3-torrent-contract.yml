@@ -34,6 +34,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/workflows/
+            /android/java/org/chromium/chrome/browser/tv/
+            /android/java/org/chromium/chrome/browser/externalnav/BraveExternalNavigationHandler.java
+            /android/java/AndroidManifest.xml
+            /android/brave_java_sources.gni
+            /third_party/android_deps/BUILD.gn
+            /tools/tv-tests/
+            /tools/download_jlibtorrent_android.py
+            /torrent-engine/
+            /DEPS
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
