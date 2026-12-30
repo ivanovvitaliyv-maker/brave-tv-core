@@ -305,6 +305,7 @@ brave_java_sources = [
   "../../brave/android/java/org/chromium/chrome/browser/tv/TvHomePage.java",
   "../../brave/android/java/org/chromium/chrome/browser/tv/TvMediaPanel.java",
   "../../brave/android/java/org/chromium/chrome/browser/tv/TvStreamServer.java",
+  "../../brave/android/java/org/chromium/chrome/browser/tv/TvTorrentFlow.java",
   "../../brave/android/java/org/chromium/chrome/browser/tv/TvPosterResolver.java",
   "../../brave/android/java/org/chromium/chrome/browser/tv/TvKenBurnsMotion.java",
   "../../brave/android/java/org/chromium/chrome/browser/tv/TvKenBurnsPosterView.java",
