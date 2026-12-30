@@ -15,6 +15,7 @@ on:
       - "android/java/AndroidManifest.xml"
       - "third_party/android_deps/BUILD.gn"
       - "tools/download_jlibtorrent_android.py"
+      - "torrent-engine/torrent-engine/build.gradle.kts"
       - "DEPS"
       - "torrent-engine/**"
       - "android/java/org/chromium/chrome/browser/tv/TvStreamServer.java"
@@ -49,8 +50,14 @@ jobs:
         uses: gradle/gradle-build-action@v3
         with:
           gradle-version: "8.11.1"
-      - name: Compile jlibtorrent backend as Android library
-        run: gradle -p torrent-engine :torrent-engine:assembleRelease --no-daemon
+      - name: Compile production jlibtorrent backend as Android library
+        run: |
+          set -euo pipefail
+          gradle -p torrent-engine :torrent-engine:assembleRelease --no-daemon
+          if ! find torrent-engine/torrent-engine/build -name JlibtorrentTorrentEngine.class -print -quit | grep -q .; then
+            echo "Production JlibtorrentTorrentEngine.java was not compiled (Gradle reported NO-SOURCE or source roots are wrong)."
+            exit 1
+          fi
       - name: Validate Media3 torrent integration invariants
         run: python3 tools/tv-tests/validate_media3_torrent_backend.py
       - name: Compile the production source adapter and run contract tests
@@ -64,6 +71,10 @@ jobs:
             android/java/org/chromium/chrome/browser/tv/torrent/TvTorrentStreamSource.java \
             tools/tv-tests/TvTorrentStreamSourceContractTest.java
           java -ea -cp "$classes" TvTorrentStreamSourceContractTest
+          javac -Xlint:all -Werror -d "$classes" \
+            android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java \
+            tools/tv-tests/TvMagnetUriContractTest.java
+          java -ea -cp "$classes" TvMagnetUriContractTest
           javac -Xlint:all -Werror -d "$classes" \
             android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java \
             tools/tv-tests/TvMagnetUriContractTest.java
