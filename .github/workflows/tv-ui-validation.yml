@@ -5,9 +5,11 @@ on:
     branches:
       - tv-development
       - ui/material3-minimal-tv
+      - feature/torrent-stream-tv-controls-v2
   pull_request:
     branches:
       - tv-development
+      - feature/tv-media-magnet-intake
     paths:
       - "android/java/AndroidManifest.xml"
       - "android/java/res/values-television/**"
@@ -17,6 +19,11 @@ on:
       - "android/java/org/chromium/chrome/browser/tv/presentation/TvPresentation.kt"
       - "android/java/org/chromium/chrome/browser/tv/TvRemoteInput.java"
       - "android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvMediaPanel.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvBrowserControls.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvMediaStatus.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvMediaSeekInterval.java"
+      - "android/java/org/chromium/chrome/browser/tv/torrent/TorrentStreamEngine.java"
       - "android/javatests/org/chromium/chrome/browser/tv/TvPresentationTest.java"
       - "tools/tv-tests/**"
       - ".github/workflows/tv-ui-validation.yml"
@@ -41,6 +48,8 @@ jobs:
             android/java/org/chromium/chrome/browser/tv/presentation/TvPresentation.kt
             android/java/org/chromium/chrome/browser/tv/TvRemoteInput.java
             android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java
+            android/java/org/chromium/chrome/browser/tv/TvMediaStatus.java
+            android/java/org/chromium/chrome/browser/tv/TvMediaSeekInterval.java
             android/javatests/org/chromium/chrome/browser/tv/TvPresentationTest.java
             tools/tv-tests
           sparse-checkout-cone-mode: false
@@ -60,10 +69,16 @@ jobs:
           javac -Xlint:all -Werror -d "$classes" \
             android/java/org/chromium/chrome/browser/tv/TvRemoteInput.java \
             android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java \
+            android/java/org/chromium/chrome/browser/tv/TvMediaStatus.java \
+            android/java/org/chromium/chrome/browser/tv/TvMediaSeekInterval.java \
             tools/tv-tests/TvRemoteInputContractTest.java \
-            tools/tv-tests/TvMagnetUriContractTest.java
+            tools/tv-tests/TvMagnetUriContractTest.java \
+            tools/tv-tests/TvMediaStatusContractTest.java \
+            tools/tv-tests/TvMediaSeekIntervalContractTest.java
           java -ea -cp "$classes" TvRemoteInputContractTest
           java -ea -cp "$classes" TvMagnetUriContractTest
+          java -ea -cp "$classes" TvMediaStatusContractTest
+          java -ea -cp "$classes" TvMediaSeekIntervalContractTest
 
       - name: Validate Android XML and TV branding contracts
         shell: bash
@@ -164,7 +179,6 @@ jobs:
           cp android/java/brave-res/drawable/brave_tv_icon.xml "$res/drawable/"
           cp android/java/brave-res/drawable/brave_tv_banner.xml "$res/drawable/"
           cp android/java/res/drawable-television-v26/ic_launcher.xml "$res/drawable-television-v26/"
-          cp android/java/res/drawable-television-v33/ic_launcher.xml "$res/drawable-television-v33/"
           cp android/java/res/drawable-television-v33/ic_launcher.xml "$res/drawable-television-v33/"
           cp android/java/res/values-television/brave_strings.xml "$res/values-television/"
           "$aapt2" compile --dir "$res" -o "$RUNNER_TEMP/brave-tv-resources.zip"
