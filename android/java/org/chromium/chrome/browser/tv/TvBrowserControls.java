@@ -1763,6 +1763,21 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
             state.setError(mActivity.getString(R.string.brave_tv_address_invalid));
             return;
         }
+        // Magnet links use the native Media3 player and never enter Chromium navigation.
+        if (text.regionMatches(true, 0, "magnet:", 0, 7)) {
+            TvMagnetUri magnet = TvMagnetUri.parse(text);
+            if (magnet == null) {
+                state.setError(mActivity.getString(R.string.brave_tv_address_invalid));
+                return;
+            }
+            if (mAddressState != state || !mSession.isCurrentDocument(context)) {
+                state.setError(mActivity.getString(R.string.brave_tv_address_changed));
+                return;
+            }
+            dismissDialog();
+            TvTorrentFlow.open(mActivity, magnet.toCanonicalMagnetUri());
+            return;
+        }
         Tab tab = context.tab;
         if (tab == null) return;
         AutocompleteController controller = AutocompleteController.getForProfile(tab.getProfile());
