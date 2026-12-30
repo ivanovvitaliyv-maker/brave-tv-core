@@ -97,6 +97,7 @@ public final class TorrentStreamEngine implements AutoCloseable {
     private volatile String mVideoTitle = "Torrent video";
     private volatile long mVideoSize;
     private volatile boolean mClosed;
+    private volatile boolean mVpnLossReported;
     private SessionManager mSession;
     private TorrentInfo mTorrentInfo;
     private AlertListener mAlertListener;
@@ -180,8 +181,12 @@ public final class TorrentStreamEngine implements AutoCloseable {
                         if (!mNetworkGuard.isVpnConnectedAndProtectingProcess()) {
                             TorrentHandle active = mHandle;
                             if (active != null && active.isValid()) active.pause();
-                            postError("VPN protection was lost; torrent traffic has been paused.");
+                            if (!mVpnLossReported) {
+                                mVpnLossReported = true;
+                                postError("VPN protection was lost; torrent traffic has been paused.");
+                            }
                         } else {
+                            mVpnLossReported = false;
                             publishStatus();
                         }
                     },
