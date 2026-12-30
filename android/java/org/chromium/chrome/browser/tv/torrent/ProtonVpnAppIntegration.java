@@ -32,7 +32,8 @@ public final class ProtonVpnAppIntegration implements JlibtorrentTorrentEngine.N
 
     private final Context mContext;
     private final ConnectivityManager mConnectivityManager;
-    private volatile boolean mUserConfirmedProtonConnection;\n    private volatile Network mConfirmedVpnNetwork;
+    private volatile boolean mUserConfirmedProtonConnection;
+    private volatile Network mConfirmedVpnNetwork;
 
     public ProtonVpnAppIntegration(Context context) {
         if (context == null) throw new IllegalArgumentException("Context is required");
