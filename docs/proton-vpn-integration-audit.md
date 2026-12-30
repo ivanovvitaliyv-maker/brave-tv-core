@@ -126,3 +126,45 @@ Potential architecture:
 ## Decision
 
 **Proceed with integration planning, not code integration.** The next safe step is a focused technical spike on a disposable branch after Proton confirms the supported core API and licence/distribution conditions are reviewed. Do not add a GPL dependency to the production Brave TV build, alter the app manifest, or implement an independent Proton authentication protocol before those confirmations.
+
+
+## 6. Private, single-household use changes the immediate licence gate
+
+The owner has clarified that the intended build is for personal use at home only: no APK publication, no online distribution, no app-store release, and no sharing with other users.
+
+This materially changes the immediate GPL/MPL risk. The GNU GPL FAQ states that merely running a GPL-covered program and making copies without conveying them to others imposes no GPL conditions. Therefore, for a genuinely private local build that is not conveyed to anyone else, GPL source-offer and redistribution obligations are not the immediate blocker. This does **not** waive licence terms if a binary or modified source is later shared, uploaded, published, or otherwise conveyed. It also does not remove third-party notices or obligations arising from any separate distribution of the source tree.
+
+Practical consequence for this project:
+- We do not need to stop a private prototype solely because Proton's core is GPL-3.0 and Brave Core is MPL-2.0.
+- We must keep any Proton-derived integration changes out of the existing public GitHub repository/branches while the intention is private-only. A public branch or pull request is itself a public conveyance of the code.
+- The current audit PR is documentation-only and contains no Proton implementation code.
+- Do not upload a private APK, private source patch, signing material, Proton credentials, or account/session data to GitHub or another public service.
+- If the project later becomes distributable, pause and perform the full combined-work licensing and source-compliance review before sharing anything.
+
+This is a practical reading of GPL obligations, not legal advice. References:
+- GNU GPL FAQ, “No distribution requirements”: https://www.gnu.org/licenses/gpl-faq.html#NoDistributionRequirements
+- GPLv3 text: https://www.gnu.org/licenses/gpl-3.0.html
+
+## 7. Refined implementation findings from Proton source
+
+The current Proton Android TV login is not just a generic OAuth deep link. Its `TvQrLoginViewModel`:
+- calls Proton Core `AuthRepository.getSessionForks(sessionId = null)`;
+- generates a QR code using Proton's TV account URL and TV client ID;
+- polls the session-fork state;
+- completes login through Proton Core's `CreateLoginSessionFromFork` and `PostLoginAccountSetup` use cases.
+
+This confirms the correct approach is to reuse Proton's account/auth stack, not reproduce its login protocol with hand-written HTTP requests. It also shows why the VPN core AAR alone is insufficient: authentication, account setup, user/session state, VPN entitlement, and server catalogue are additional Proton Core/app layers.
+
+The current Proton app's `GetQuickConnectIntent` returns the fastest default intent for free users; paid users may use their configured default connection or recent connection, with availability checks and fallback to a valid default. Its `ConnectIntent.Fastest` is Proton's own fastest-country/server abstraction. For our deliberately simple TV UI, we should request Proton's supported Quick Connect intent and leave entitlement-aware selection to Proton. Do not rank servers independently by geographic distance or scrape load percentages.
+
+References:
+- Proton TV QR sign-in implementation: https://github.com/ProtonVPN/android-app/blob/master/app/src/main/java/com/protonvpn/android/tv/login/TvQrLoginViewModel.kt
+- Proton Quick Connect intent: https://github.com/ProtonVPN/android-app/blob/master/app/src/main/java/com/protonvpn/android/redesign/recents/usecases/GetQuickConnectIntent.kt
+- Proton connection intent types: https://github.com/ProtonVPN/android-app/blob/master/app/src/main/java/com/protonvpn/android/redesign/vpn/ConnectIntent.kt
+- Proton core construction: https://github.com/ProtonVPN/android-app/blob/master/app/src/main/java/com/protonvpn/android/di/VpnCoreModule.kt
+
+## 8. Updated decision and execution boundary
+
+**Private prototype is approved in principle.** Do not wait for public redistribution legal review to explore a personal build. However, the production integration still must not begin by adding only `vpn-core-internal`: first determine and pin the minimum compatible set of Proton Core account/auth/server dependencies, and inspect the complete actual Android build checkout (Brave Core overlay plus Chromium) for Gradle/manifest integration points. The Brave Core repository alone is not a complete Android application checkout, so no honest full Android build can be claimed from this repository snapshot alone.
+
+Implementation must happen in a private local working copy or a private repository, not a branch/PR in this public repository. Keep the existing public audit PR documentation-only. If a private working environment is not available through the current tools, prepare the exact patch plan and request the private checkout rather than leaking GPL-derived code into the public repo.
