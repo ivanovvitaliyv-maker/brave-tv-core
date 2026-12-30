@@ -36,6 +36,7 @@ jobs:
             android/java/res/values-television
             android/java/res/drawable-television-v26
             android/java/res/drawable-television-v33
+            android/java/res/drawable-television-v33
             android/java/brave-res/drawable
             android/java/org/chromium/chrome/browser/tv/presentation/TvPresentation.kt
             android/java/org/chromium/chrome/browser/tv/TvRemoteInput.java
@@ -159,6 +160,7 @@ jobs:
           cp android/java/brave-res/drawable/brave_tv_icon.xml "$res/drawable/"
           cp android/java/brave-res/drawable/brave_tv_banner.xml "$res/drawable/"
           cp android/java/res/drawable-television-v26/ic_launcher.xml "$res/drawable-television-v26/"
+          cp android/java/res/drawable-television-v33/ic_launcher.xml "$res/drawable-television-v33/"
           cp android/java/res/drawable-television-v33/ic_launcher.xml "$res/drawable-television-v33/"
           cp android/java/res/values-television/brave_strings.xml "$res/values-television/"
           "$aapt2" compile --dir "$res" -o "$RUNNER_TEMP/brave-tv-resources.zip"
