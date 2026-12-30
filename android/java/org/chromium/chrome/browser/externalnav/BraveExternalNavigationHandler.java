@@ -42,10 +42,10 @@ public class BraveExternalNavigationHandler extends ExternalNavigationHandler {
             // TV magnet links must never fall through to another installed torrent application.
             // Only a valid, main-frame, user-initiated link in a regular tab may start our flow.
             if (!params.isMainFrame() || !params.hasUserGesture() || params.isIncognito()) {
-                return OverrideUrlLoadingResult.forNoOverride();
+                return OverrideUrlLoadingResult.forExternalIntent();
             }
             if (TvMagnetUri.parse(originalUrl) == null) {
-                return OverrideUrlLoadingResult.forNoOverride();
+                return OverrideUrlLoadingResult.forExternalIntent();
             }
             TvTorrentFlow.open(activity, originalUrl);
             return OverrideUrlLoadingResult.forExternalIntent();
