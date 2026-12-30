@@ -18,13 +18,23 @@ The torrent backend does not create a second player, a loopback HTTP server, or 
 - Pause/resume is exposed through `TvTorrentStreamSource` and follows Media3 playback/lifecycle state. Resume is refused unless the supplied process-level VPN guard is healthy.
 - `TvVideoPlayerDialog.showTorrent` feeds the source into the existing Media3 `ProgressiveMediaSource` / `TvTorrentDataSource.Factory` route.
 
-## VPN boundary and private integration
+## Official Proton VPN app integration
 
-The public engine requires a `NetworkGuard` and fails closed if it is absent, throws, reports disconnected, or stops protecting the app process. It pauses the native session on loss and blocks reads. Reconnection does not silently resume; the user must explicitly retry.
+The Proton integration uses the separately installed official Android app; Brave TV does not embed Proton's VPN engine, SDK, credentials, or internal APIs.
 
-This is the public enforcement boundary, **not the Proton integration**. The private product workspace must supply a guard backed by authoritative tunnel state and Android process-routing/lockdown verification. A UI connected flag alone is insufficient; split tunneling must not exclude Brave TV, and disconnect/revocation/another VPN taking over must block all torrent traffic.
+- `ProtonVpnAppIntegration` launches the official package `ch.protonvpn.android` and provides a process-route guard to the torrent engine.
+- The torrent flow asks the user to connect in Proton, then requires an explicit confirmation that Proton displays Connected.
+- Before any torrent session starts, the guard checks that the official Proton package is installed and that Brave TV's active default network has Android's `TRANSPORT_VPN` and Internet capability.
+- The torrent engine continues checking the guard during metadata resolution, piece reads, and its periodic monitor. Loss of the VPN default route blocks reads and pauses the session; reconnecting requires an explicit retry.
+- Proton must not exclude Brave TV in split-tunneling settings.
 
-The prior Proton audit is still a release gate: `vpn-core-internal` was identified as the current Proton app's API family, but its third-party support contract and GPL-3.0 distribution implications were not cleared. Do not add Proton SDK/authentication code to this public repository or ship that dependency until Proton support and full APK licensing review are complete.
+### Android platform limitation (important)
+
+The public Android SDK does not let an ordinary app reliably read the active VPN service's owner package or the system's Always-on/lockdown configuration. The route check therefore proves that Brave TV's default route is a VPN, **not cryptographic proof that Proton owns that tunnel**. The Proton identity and lockdown settings are user-confirmed setup requirements, not machine-verified facts. For the strongest protection, select Proton as Android's Always-on VPN and enable **Block connections without VPN** in system VPN settings. Android documents these as OS-managed settings; Proton's own support instructions require enabling them manually.
+
+If those settings cannot be configured on the target Android TV device, this integration cannot guarantee device-wide no-leak behavior. The app still blocks torrent transfers whenever its default route is not a VPN, but ordinary browser traffic would need Android lockdown for equivalent protection.
+
+No Proton SDK or Proton-derived implementation code is included. This avoids an unsupported private SDK dependency and avoids importing Proton's GPL-3.0 code into the Brave/MPL source tree.
 
 ## Verification still required
 
