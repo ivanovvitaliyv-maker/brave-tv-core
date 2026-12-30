@@ -39,22 +39,20 @@ public final class TvMagnetUri {
     /** Returns null for malformed, unsupported, or unsafe magnet URIs. */
     public static TvMagnetUri parse(String value) {
         if (value == null || value.isEmpty() || value.length() > MAX_URI_LENGTH) return null;
-        final URI uri;
-        try {
-            uri = new URI(value);
-        } catch (Exception exception) {
-            return null;
-        }
-        if (!"magnet".equalsIgnoreCase(uri.getScheme())
-                || uri.getRawQuery() == null
-                || uri.getRawFragment() != null
-                || uri.getRawUserInfo() != null) return null;
+        // magnet: URIs are opaque in java.net.URI, so getRawQuery() is null for valid links.
+        // Validate the scheme and query delimiter directly, then decode each query field below.
+        if (!value.regionMatches(true, 0, "magnet:", 0, 7)
+                || value.length() < 8
+                || value.charAt(7) != '?'
+                || value.indexOf('#') >= 0) return null;
+        String rawQuery = value.substring(8);
+        if (rawQuery.isEmpty()) return null;
 
         String infoHash = null;
         String displayName = "";
         Set<String> trackers = new LinkedHashSet<>();
         try {
-            for (String pair : uri.getRawQuery().split("&", -1)) {
+            for (String pair : rawQuery.split("&", -1)) {
                 if (pair.isEmpty()) continue;
                 int separator = pair.indexOf('=');
                 String key = decode(separator < 0 ? pair : pair.substring(0, separator));
