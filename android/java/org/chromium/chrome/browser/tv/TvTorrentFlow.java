@@ -7,6 +7,8 @@ package org.chromium.chrome.browser.tv;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LifecycleEventObserver;
 
 import org.chromium.chrome.browser.app.BraveActivity;
 import org.chromium.chrome.browser.tv.torrent.JlibtorrentTorrentEngine;
@@ -30,6 +32,17 @@ public final class TvTorrentFlow implements AutoCloseable {
     private @Nullable JlibtorrentTorrentEngine.VideoFile mSelected;
     private boolean mClosed;
     private boolean mTransferredToPlayer;
+    private final LifecycleEventObserver mLifecycleObserver =
+            (owner, event) -> {
+                if (event == Lifecycle.Event.ON_STOP && !mTransferredToPlayer && mEngine != null) {
+                    mEngine.pause();
+                } else if (event == Lifecycle.Event.ON_START
+                        && !mTransferredToPlayer && mEngine != null) {
+                    mEngine.resume();
+                } else if (event == Lifecycle.Event.ON_DESTROY) {
+                    close();
+                }
+            };
 
     private TvTorrentFlow(
             BraveActivity activity,
@@ -42,6 +55,7 @@ public final class TvTorrentFlow implements AutoCloseable {
         mActivity = activity;
         mMagnetUri = magnetUri;
         mNetworkGuard = networkGuard;
+        mActivity.getLifecycle().addObserver(mLifecycleObserver);
     }
 
     /** Starts the flow; P2P upload consent is requested before creating a torrent session. */
@@ -89,9 +103,16 @@ public final class TvTorrentFlow implements AutoCloseable {
                             return;
                         }
                         mTransferredToPlayer = true;
+                        mActivity.getLifecycle().removeObserver(mLifecycleObserver);
                         mDialog = null;
-                        TvVideoPlayerDialog.showTorrent(
-                                mActivity, source, selected.name, null, selected.name);
+                        try {
+                            TvVideoPlayerDialog.showTorrent(
+                                    mActivity, source, selected.name, null, selected.name);
+                        } catch (RuntimeException failure) {
+                            source.close();
+                            mTransferredToPlayer = false;
+                            showError("Unable to open the Media3 torrent player.");
+                        }
                     }
 
                     @Override
@@ -178,6 +199,7 @@ public final class TvTorrentFlow implements AutoCloseable {
     public void close() {
         if (mClosed) return;
         mClosed = true;
+        mActivity.getLifecycle().removeObserver(mLifecycleObserver);
         if (mDialog != null) {
             mDialog.dismiss();
             mDialog = null;
