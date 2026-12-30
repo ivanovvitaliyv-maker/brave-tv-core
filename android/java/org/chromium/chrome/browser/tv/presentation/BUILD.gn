@@ -5,6 +5,20 @@
 
 import("//build/config/android/rules.gni")
 
+android_library("tv_media_torrent_java") {
+  sources = [
+    "../TvMagnetUri.java",
+    "../TvMediaSeekInterval.java",
+    "../TvMediaStatus.java",
+    "../torrent/TorrentStreamEngine.java",
+  ]
+
+  deps = [ "//third_party/android_deps:frostwire_jlibtorrent_android_java" ]
+}
+
 java_group("java") {
-  public_deps = [ "//third_party/androidx:brave_tv_presentation_java" ]
+  public_deps = [
+    ":tv_media_torrent_java",
+    "//third_party/androidx:brave_tv_presentation_java",
+  ]
 }
