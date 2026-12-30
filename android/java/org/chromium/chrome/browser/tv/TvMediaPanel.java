@@ -49,7 +49,7 @@ final class TvMediaPanel {
     private Set<Integer> mActions = Set.of();
     private boolean mControllable;
     private boolean mSuspended;
-    private String mPositionLabel = "Position unavailable";
+    private String mPositionLabel;
     private String mTorrentStatus = "";
     private int mSeekIntervalSeconds;
     private boolean mDestroyed;
@@ -89,6 +89,7 @@ final class TvMediaPanel {
         mWebContents = contents;
         mOnClose = onClose;
         mTorrentStatus = torrentStatus == null ? "" : torrentStatus;
+        mPositionLabel = activity.getString(R.string.brave_tv_media_position_unavailable);
         SharedPreferences preferences =
                 activity.getSharedPreferences("brave_tv_media", android.content.Context.MODE_PRIVATE);
         mSeekIntervalSeconds =
@@ -102,8 +103,8 @@ final class TvMediaPanel {
                         activity.getString(R.string.brave_tv_playback),
                         activity.getString(R.string.brave_tv_playback_description),
                         R.string.brave_tv_play);
-        mTrackInfo = mPanel.addDescription("Web media", true);
-        mPositionInfo = mPanel.addDescription("Position unavailable", false);
+        mTrackInfo = mPanel.addDescription(activity.getString(R.string.brave_tv_media_web_media), true);
+        mPositionInfo = mPanel.addDescription(activity.getString(R.string.brave_tv_media_position_unavailable), false);
         mPlayPause = mPanel.addAction(R.string.brave_tv_play, mControllable, this::togglePlayback);
         mBackward = mPanel.addAction(
                 R.string.brave_tv_seek_backward, false,
@@ -117,7 +118,7 @@ final class TvMediaPanel {
         mStopTorrent =
                 mTorrentStatus.isEmpty()
                         ? null
-                        : mPanel.addItem("Stop torrent", 1002, onStopTorrent);
+                        : mPanel.addItem(mActivity.getString(R.string.brave_tv_media_stop_torrent), 1002, onStopTorrent);
         mControls = mPanel.addAction(R.string.brave_tv_controls, true, onClose);
         updatePositionLabel();
         // Registration immediately replays cached state, so build the buttons first.
@@ -141,7 +142,8 @@ final class TvMediaPanel {
                                                 metadata == null ? null : metadata.getTitle(),
                                                 metadata == null ? null : metadata.getArtist(),
                                                 metadata == null ? null : metadata.getAlbum(),
-                                                metadata == null ? null : metadata.getSourceTitle()));
+                                                metadata == null ? null : metadata.getSourceTitle(),
+                                                mActivity.getString(R.string.brave_tv_media_web_media)));
                             }
 
                             @Override
@@ -155,7 +157,8 @@ final class TvMediaPanel {
                                                         position.getPosition(),
                                                         position.getPlaybackRate(),
                                                         position.getLastUpdatedTime(),
-                                                        SystemClock.elapsedRealtime());
+                                                        SystemClock.elapsedRealtime(),
+                                                        mActivity.getString(R.string.brave_tv_media_live));
                                 updatePositionLabel();
                             }
 
