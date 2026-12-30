@@ -11,14 +11,13 @@ android {
         }
     }
     sourceSets.getByName("main").java.apply {
-        // This module lives at repo/torrent-engine/torrent-engine. Use one common source root
-        // so include patterns are anchored to the real package paths and cannot pull in the
-        // rest of Brave's TV browser UI (which depends on the full Chromium build graph).
-        srcDir("../../android/java")
-        include("org/chromium/chrome/browser/tv/torrent/JlibtorrentTorrentEngine.java")
-        include("org/chromium/chrome/browser/tv/torrent/ProtonVpnAppIntegration.java")
-        include("org/chromium/chrome/browser/tv/torrent/TvTorrentStreamSource.java")
-        include("org/chromium/chrome/browser/tv/TvStreamServer.java")
+        // Compile only the production torrent package and a compile-only shim for its TV API.
+        // Do not add the whole TV package: it depends on Chromium's generated Android classes.
+        setSrcDirs(listOf(
+            "../../android/java/org/chromium/chrome/browser/tv/torrent",
+            "src/main/java"
+        ))
+        include("**/*.java")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
