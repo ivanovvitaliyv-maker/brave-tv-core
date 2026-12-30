@@ -122,6 +122,11 @@ public final class TvTorrentFlow implements AutoCloseable {
                 .setItems(labels, (dialog, which) -> {
                     if (mClosed || which < 0 || which >= files.size()) return;
                     mSelected = files.get(which);
+                    if (mDialog != null) {
+                        AlertDialog selectedDialog = mDialog;
+                        mDialog = null;
+                        selectedDialog.dismiss();
+                    }
                     if (mEngine != null) mEngine.selectVideoFile(mSelected.index);
                 })
                 .setOnCancelListener(dialog -> close())
