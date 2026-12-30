@@ -2,27 +2,39 @@
 
 ## Accepted playback architecture
 
-The only dedicated video player is Media3 ExoPlayer. Torrent bytes enter through:
+Media3 ExoPlayer is the only dedicated video player. Torrent bytes enter through:
 
-`Torrent backend -> TvTorrentStreamSource -> TvTorrentDataSource -> ProgressiveMediaSource -> ExoPlayer`
+`jlibtorrent -> TvTorrentStreamSource -> TvTorrentDataSource -> ProgressiveMediaSource -> ExoPlayer`
 
-The torrent backend must not create another player, an HTTP server, or a Chromium HTML5 playback path.
+The torrent backend does not create a second player, a loopback HTTP server, or a Chromium HTML5 playback path.
 
-## This milestone's boundary
+## Implemented in this branch
 
-`TvTorrentStreamSource` is the dependency-free adapter between a torrent backend's verified random-access reader and the existing `TvStreamServer.StreamSource` contract. The production backend implements `VerifiedReader`; its `readAt` must block until requested bytes are verified, support concurrent positional reads, and make `close` cancel outstanding waits.
+- Pinned FrostWire jlibtorrent Android 2.1.3.5 with a SHA-256-verified AAR bootstrap and Chromium GN dependency target.
+- `JlibtorrentTorrentEngine` owns the native session and private app storage. It requests metadata with a bounded timeout and returns only supported video entries.
+- `TvTorrentFlow` asks for explicit P2P upload consent and presents a file chooser. It does not silently select the largest or first video.
+- `JlibtorrentTorrentEngine` implements `TvTorrentStreamSource.VerifiedReader`: byte offsets map to libtorrent pieces; the requested piece receives an immediate deadline; bytes are read only after `havePiece` confirms verification.
+- Reads are positional and concurrent-safe through `FileChannel`; waits are bounded and are woken by cancellation, pause, piece completion, or VPN loss.
+- Pause/resume is exposed through `TvTorrentStreamSource` and follows Media3 playback/lifecycle state. Resume is refused unless the supplied process-level VPN guard is healthy.
+- `TvVideoPlayerDialog.showTorrent` feeds the source into the existing Media3 `ProgressiveMediaSource` / `TvTorrentDataSource.Factory` route.
 
-This commit is only the adapter and executable host contract. It does not claim that jlibtorrent is packaged, instantiated, or connected. The previous PR #16 engine is not imported: it silently selected the largest video and exposed data through a second loopback server, both contrary to the accepted architecture.
+## VPN boundary and private integration
 
-## Required next backend work
+The public engine requires a `NetworkGuard` and fails closed if it is absent, throws, reports disconnected, or stops protecting the app process. It pauses the native session on loss and blocks reads. Reconnection does not silently resume; the user must explicitly retry.
 
-1. Pin and package the reviewed jlibtorrent Android runtime for supported ABIs, with reproducible checksum verification and 16 KB page-size validation.
-2. Implement a session owner that parses the already-validated magnet identity, enforces explicit P2P consent, resolves metadata with timeout, and returns a user-selectable file list. No automatic largest-file selection.
-3. Implement `VerifiedReader` with file-private storage, piece verification checks, seek-priority scheduling, bounded waits, pause/resume/cancel, and cleanup.
-4. Enforce VPN protection fail-closed in the private product integration. Do not commit Proton-derived code, SDKs, authentication, or private implementation to this public repository.
-5. Connect the returned `TvTorrentStreamSource` to `TvVideoPlayerDialog.showTorrent`, which already uses Media3 `ProgressiveMediaSource` and `TvTorrentDataSource.Factory`.
-6. Add lifecycle, metadata, multi-file selection, unavailable-piece seeking, VPN loss, storage exhaustion, and concurrent cancellation tests.
+This is the public enforcement boundary, **not the Proton integration**. The private product workspace must supply a guard backed by authoritative tunnel state and Android process-routing/lockdown verification. A UI connected flag alone is insufficient; split tunneling must not exclude Brave TV, and disconnect/revocation/another VPN taking over must block all torrent traffic.
 
-## Build gates
+The prior Proton audit is still a release gate: `vpn-core-internal` was identified as the current Proton app's API family, but its third-party support contract and GPL-3.0 distribution implications were not cleared. Do not add Proton SDK/authentication code to this public repository or ship that dependency until Proton support and full APK licensing review are complete.
 
-The host contract workflow is not a Chromium build. Release readiness still requires a full Brave Android GN/Ninja compile, APK packaging, ABI and 16 KB page-size inspection, and real Android TV playback/remote-control acceptance.
+## Verification still required
+
+The GitHub workflow compiles the isolated Android torrent library against the pinned jlibtorrent artifact and runs host-JVM source-contract tests. It is not a full Brave/Chromium build and does not establish real peer connectivity or Android TV playback.
+
+Before merge/release:
+1. Run the full Brave Android GN/Ninja compile and produce an APK.
+2. Run real torrent metadata, explicit file selection, progressive startup, forward/backward seek, pause/resume, cancel and storage-exhaustion tests on Android TV.
+3. Verify VPN disconnect, permission revocation, tunnel takeover, split-tunnel exclusion and process-routing failure all stop torrent traffic.
+4. Inspect native ABIs and 16 KB page-size compatibility for target devices.
+5. Complete Proton's supported-API and GPL/MPL distribution review before wiring its private provider.
+
+Do not merge until the latest CI, full Android build and device gates pass.
