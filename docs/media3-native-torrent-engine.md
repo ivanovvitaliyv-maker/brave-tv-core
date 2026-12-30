@@ -25,7 +25,7 @@ The Proton integration uses the separately installed official Android app; Brave
 - `ProtonVpnAppIntegration` launches the official package `ch.protonvpn.android` and provides a process-route guard to the torrent engine.
 - Main-frame magnet links clicked by the user in a non-incognito TV tab are parsed and routed into the in-app torrent flow; they are not handed to another torrent player. The flow asks the user to connect in Proton, then requires an explicit confirmation that Proton displays Connected.
 - Before any torrent session starts, the guard checks that the official Proton package is installed and that Brave TV's active default network has Android's `TRANSPORT_VPN` and Internet capability.
-- The torrent engine continues checking the guard during metadata resolution, piece reads, and its periodic monitor. Loss of the VPN default route blocks reads and pauses the session; reconnecting requires an explicit retry.
+- The torrent engine continues checking the guard during metadata resolution, piece reads, and its periodic monitor. The guard pins to the exact VPN network observed at user confirmation; a disconnect, reconnect, or tunnel takeover changes that network identity and requires the user to confirm Proton again. Loss of the confirmed route blocks reads and pauses the session.
 - Proton must not exclude Brave TV in split-tunneling settings.
 
 ### Android platform limitation (important)
