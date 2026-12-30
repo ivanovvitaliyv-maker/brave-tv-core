@@ -8,7 +8,6 @@ package org.chromium.chrome.browser.tv;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
-import java.util.Locale;
 
 /**
  * Validates the BitTorrent identity portion of a magnet URI without contacting a tracker or peer.
