@@ -187,8 +187,7 @@ public final class TorrentStreamEngine implements AutoCloseable {
                                 mVpnLossReported = true;
                                 postError("VPN protection was lost; torrent traffic has been paused.");
                             }
-                        } else {
-                            mVpnLossReported = false;
+                        } else if (!mVpnLossReported) {
                             publishStatus();
                         }
                     },
