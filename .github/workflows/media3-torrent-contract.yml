@@ -15,7 +15,10 @@ on:
       - "DEPS"
       - "torrent-engine/**"
       - "android/java/org/chromium/chrome/browser/tv/TvStreamServer.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvTorrentFlow.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvVideoPlayerDialog.java"
       - "tools/tv-tests/TvTorrentStreamSourceContractTest.java"
+      - "docs/media3-native-torrent-engine.md"
       - ".github/workflows/media3-torrent-contract.yml"
 
 permissions:
