@@ -126,6 +126,86 @@ public final class TvRemoteInputContractTest {
                 "page input should stop after Back");
     }
 
+
+    private static void canceledSelectNeverClicks() {
+        FakeTarget target = new FakeTarget();
+        TvRemoteInput input = new TvRemoteInput(target, 8);
+        input.activate(TvRemoteInput.Mode.POINTER);
+        input.onKey(TvRemoteInput.Key.SELECT, true, 0, false, 100);
+        input.onKey(TvRemoteInput.Key.SELECT, true, 1, true, 110);
+        input.onKey(TvRemoteInput.Key.SELECT, false, 0, false, 120);
+        check(target.clicks == 0, "canceled OK press must never click");
+        check(target.toggles == 0, "canceled OK press must never toggle");
+    }
+
+    private static void backCancelsPendingSelect() {
+        FakeTarget target = new FakeTarget();
+        TvRemoteInput input = new TvRemoteInput(target, 8);
+        input.activate(TvRemoteInput.Mode.POINTER);
+        input.onKey(TvRemoteInput.Key.SELECT, true, 0, false, 100);
+        check(input.back(), "Back should leave pointer mode");
+        input.onKey(TvRemoteInput.Key.SELECT, false, 0, false, 120);
+        check(target.clicks == 0 && target.toggles == 0,
+                "Back must cancel a pending OK gesture");
+        check(target.controls == 1, "Back should restore native controls once");
+    }
+
+    private static void viewportResizeClampsAndRequiresFreshDown() {
+        FakeTarget target = new FakeTarget();
+        TvRemoteInput input = new TvRemoteInput(target, 8);
+        input.activate(TvRemoteInput.Mode.POINTER);
+        input.positionPointer(90, 180);
+        target.width = 60;
+        target.height = 80;
+        target.top = 20;
+        target.bottom = 60;
+        input.onKey(TvRemoteInput.Key.LEFT, true, 1, false, 110);
+        check(target.pointerX == 59 && target.pointerY == 60,
+                "viewport resize must clamp the pointer to the new visible bounds");
+        input.onKey(TvRemoteInput.Key.LEFT, true, 0, false, 120);
+        check(target.pointerX == 51 && target.pointerY == 60,
+                "movement must resume only after a fresh directional down");
+    }
+
+    private static void scrollModeUsesDpadWithoutMovingPointer() {
+        FakeTarget target = new FakeTarget();
+        TvRemoteInput input = new TvRemoteInput(target, 8);
+        input.activate(TvRemoteInput.Mode.SCROLL);
+        int startX = target.pointerX;
+        int startY = target.pointerY;
+        input.onKey(TvRemoteInput.Key.RIGHT, true, 0, false, 100);
+        input.onKey(TvRemoteInput.Key.DOWN, true, 0, false, 110);
+        check(target.scrolls == 2, "scroll mode should forward both D-pad directions");
+        check(target.scrollDx == 0 && target.scrollDy == 1,
+                "last scroll should preserve the D-pad axis");
+        check(target.pointerX == startX && target.pointerY == startY,
+                "scroll mode must not move the pointer");
+    }
+
+    private static void lostViewportReturnsToControls() {
+        FakeTarget target = new FakeTarget();
+        TvRemoteInput input = new TvRemoteInput(target, 8);
+        input.activate(TvRemoteInput.Mode.POINTER);
+        target.width = 0;
+        check(!input.onKey(TvRemoteInput.Key.RIGHT, true, 0, false, 100),
+                "input must stop when the viewport disappears");
+        check(input.getMode() == TvRemoteInput.Mode.CONTROLS,
+                "missing viewport should restore controls mode");
+        check(target.controls == 1, "missing viewport should show controls once");
+    }
+
+    private static void longSelectRepeatTogglesOnlyOnce() {
+        FakeTarget target = new FakeTarget();
+        TvRemoteInput input = new TvRemoteInput(target, 8);
+        input.activate(TvRemoteInput.Mode.POINTER);
+        input.onKey(TvRemoteInput.Key.SELECT, true, 0, false, 100);
+        input.onKey(TvRemoteInput.Key.SELECT, true, 1, false, 750);
+        input.onKey(TvRemoteInput.Key.SELECT, true, 2, false, 800);
+        input.onKey(TvRemoteInput.Key.SELECT, false, 0, false, 810);
+        check(target.toggles == 1, "long OK repeat should toggle exactly once");
+        check(target.clicks == 0, "long OK repeat must not also click");
+    }
+
     public static void main(String[] args) {
         elementsModeUsesDpadAndSelect();
         pointerModeClampsAndClicks();
@@ -133,6 +213,12 @@ public final class TvRemoteInputContractTest {
         edgeScrollWaitsForGracePeriod();
         interruptedDirectionRequiresFreshDown();
         backReturnsToNativeControls();
-        System.out.println("TV remote input contract: 6 tests passed.");
+        canceledSelectNeverClicks();
+        backCancelsPendingSelect();
+        viewportResizeClampsAndRequiresFreshDown();
+        scrollModeUsesDpadWithoutMovingPointer();
+        lostViewportReturnsToControls();
+        longSelectRepeatTogglesOnlyOnce();
+        System.out.println("TV remote input contract: 12 tests passed.");
     }
 }
