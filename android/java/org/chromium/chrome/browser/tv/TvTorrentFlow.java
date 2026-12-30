@@ -11,7 +11,7 @@ import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleEventObserver;
 
 import org.chromium.chrome.browser.app.BraveActivity;
-import org.chromium.chrome.browser.tv.torrent.JlibtorrentTorrentEngine;
+import org.chromium.chrome.browser.tv.torrent.JlibtorrentTorrentEngine;\nimport org.chromium.chrome.browser.tv.torrent.ProtonVpnAppIntegration;
 import org.chromium.chrome.browser.tv.torrent.TvTorrentStreamSource;
 
 import java.util.List;
@@ -27,7 +27,7 @@ public final class TvTorrentFlow implements AutoCloseable {
     private final BraveActivity mActivity;
     private final JlibtorrentTorrentEngine.NetworkGuard mNetworkGuard;
     private final String mMagnetUri;
-    private @Nullable JlibtorrentTorrentEngine mEngine;
+    private @Nullable JlibtorrentTorrentEngine mEngine;\n    private @Nullable ProtonVpnAppIntegration mProtonIntegration;\n    private boolean mAwaitingProtonReturn;
     private @Nullable AlertDialog mDialog;
     private @Nullable JlibtorrentTorrentEngine.VideoFile mSelected;
     private boolean mClosed;
@@ -36,6 +36,9 @@ public final class TvTorrentFlow implements AutoCloseable {
             (owner, event) -> {
                 if (event == Lifecycle.Event.ON_STOP && !mTransferredToPlayer && mEngine != null) {
                     mEngine.pause();
+                } else if (event == Lifecycle.Event.ON_START && mAwaitingProtonReturn) {
+                    mAwaitingProtonReturn = false;
+                    handleProtonReturn();
                 } else if (event == Lifecycle.Event.ON_START
                         && !mTransferredToPlayer && mEngine != null) {
                     mEngine.resume();
@@ -56,6 +59,85 @@ public final class TvTorrentFlow implements AutoCloseable {
         mMagnetUri = magnetUri;
         mNetworkGuard = networkGuard;
         mActivity.getLifecycle().addObserver(mLifecycleObserver);
+    }
+
+    /**
+     * Starts the torrent flow with the official Proton VPN Android app as the required provider.
+     * The user is sent to Proton for connection and must confirm its connected state on return.
+     */
+    public static TvTorrentFlow open(BraveActivity activity, String magnetUri) {
+        ProtonVpnAppIntegration proton =
+                new ProtonVpnAppIntegration(activity == null ? null : activity.getApplicationContext());
+        TvTorrentFlow flow = new TvTorrentFlow(activity, magnetUri, proton);
+        flow.mProtonIntegration = proton;
+        flow.requestProtonProtection();
+        return flow;
+    }
+
+    private void requestProtonProtection() {
+        if (mClosed || mProtonIntegration == null) return;
+        if (!mProtonIntegration.isProtonVpnInstalled()) {
+            showDialog(new AlertDialog.Builder(mActivity)
+                    .setTitle("Proton VPN required")
+                    .setMessage("Install the official Proton VPN app first. Torrent networking stays blocked until Proton is installed and connected.")
+                    .setPositiveButton("Get Proton VPN", (dialog, which) -> {
+                        mAwaitingProtonReturn = true;
+                        if (!mProtonIntegration.openOfficialInstallPage(mActivity)) {
+                            mAwaitingProtonReturn = false;
+                            showError("Unable to open Proton's official download page.");
+                        }
+                    })
+                    .setNegativeButton("Cancel", (dialog, which) -> close())
+                    .create());
+            return;
+        }
+        mProtonIntegration.clearProtonConfirmation();
+        showDialog(new AlertDialog.Builder(mActivity)
+                .setTitle("Connect Proton VPN")
+                .setMessage("Connect using the official Proton VPN app. In Android VPN settings, select Proton as Always-on VPN and enable \"Block connections without VPN\". Also make sure Brave TV is not excluded by Proton split tunneling. Return here after connecting.")
+                .setPositiveButton("Open Proton VPN", (dialog, which) -> {
+                    mAwaitingProtonReturn = true;
+                    if (!mProtonIntegration.openProtonVpn(mActivity)) {
+                        mAwaitingProtonReturn = false;
+                        showError("Unable to open the installed Proton VPN app.");
+                    }
+                })
+                .setNeutralButton("Android VPN settings", (dialog, which) -> {
+                    mAwaitingProtonReturn = true;
+                    if (!mProtonIntegration.openAndroidVpnSettings(mActivity)) {
+                        mAwaitingProtonReturn = false;
+                        showError("Unable to open Android VPN settings.");
+                    }
+                })
+                .setNegativeButton("Cancel", (dialog, which) -> close())
+                .create());
+    }
+
+    private void handleProtonReturn() {
+        if (mClosed || mProtonIntegration == null) return;
+        if (!mProtonIntegration.isProtonVpnInstalled()) {
+            requestProtonProtection();
+            return;
+        }
+        if (!mProtonIntegration.isVpnNetworkActive()) {
+            requestProtonProtection();
+            return;
+        }
+        showDialog(new AlertDialog.Builder(mActivity)
+                .setTitle("Confirm Proton connection")
+                .setMessage("Android reports that Brave TV's default network is a VPN. Android does not expose the VPN provider identity or lockdown state to ordinary apps. Confirm that the official Proton VPN app itself shows Connected, that Proton is selected as Always-on VPN, and that Block connections without VPN is enabled.")
+                .setPositiveButton("Proton is connected", (dialog, which) -> {
+                    if (mProtonIntegration != null
+                            && mProtonIntegration.confirmProtonConnection()) {
+                        requestP2pConsent();
+                    } else {
+                        showError("The VPN route is no longer active. Torrent networking remains blocked.");
+                        requestProtonProtection();
+                    }
+                })
+                .setNegativeButton("Not connected", (dialog, which) -> requestProtonProtection())
+                .setOnCancelListener(dialog -> requestProtonProtection())
+                .create());
     }
 
     /** Starts the flow; P2P upload consent is requested before creating a torrent session. */
