@@ -16,6 +16,7 @@ on:
       - "android/java/brave-res/drawable/brave_tv_*.xml"
       - "android/java/org/chromium/chrome/browser/tv/presentation/TvPresentation.kt"
       - "android/java/org/chromium/chrome/browser/tv/TvRemoteInput.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java"
       - "android/javatests/org/chromium/chrome/browser/tv/TvPresentationTest.java"
       - "tools/tv-tests/**"
       - ".github/workflows/tv-ui-validation.yml"
@@ -39,6 +40,7 @@ jobs:
             android/java/brave-res/drawable
             android/java/org/chromium/chrome/browser/tv/presentation/TvPresentation.kt
             android/java/org/chromium/chrome/browser/tv/TvRemoteInput.java
+            android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java
             android/javatests/org/chromium/chrome/browser/tv/TvPresentationTest.java
             tools/tv-tests
           sparse-checkout-cone-mode: false
@@ -57,8 +59,11 @@ jobs:
           mkdir -p "$classes"
           javac -Xlint:all -Werror -d "$classes" \
             android/java/org/chromium/chrome/browser/tv/TvRemoteInput.java \
-            tools/tv-tests/TvRemoteInputContractTest.java
+            android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java \
+            tools/tv-tests/TvRemoteInputContractTest.java \
+            tools/tv-tests/TvMagnetUriContractTest.java
           java -ea -cp "$classes" TvRemoteInputContractTest
+          java -ea -cp "$classes" TvMagnetUriContractTest
 
       - name: Validate Android XML and TV branding contracts
         shell: bash
