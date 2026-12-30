@@ -39,6 +39,7 @@ jobs:
             android/java/brave-res/drawable
             android/java/org/chromium/chrome/browser/tv/presentation/TvPresentation.kt
             android/java/org/chromium/chrome/browser/tv/TvRemoteInput.java
+            android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java
             android/javatests/org/chromium/chrome/browser/tv/TvPresentationTest.java
             tools/tv-tests
           sparse-checkout-cone-mode: false
@@ -59,6 +60,17 @@ jobs:
             android/java/org/chromium/chrome/browser/tv/TvRemoteInput.java \
             tools/tv-tests/TvRemoteInputContractTest.java
           java -ea -cp "$classes" TvRemoteInputContractTest
+
+      - name: Run production TV magnet URI parser contract tests on the host JVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          classes="$RUNNER_TEMP/tv-magnet-classes"
+          mkdir -p "$classes"
+          javac -Xlint:all -Werror -d "$classes" \
+            android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java \
+            tools/tv-tests/TvMagnetUriContractTest.java
+          java -ea -cp "$classes" org.chromium.chrome.browser.tv.TvMagnetUriContractTest
 
       - name: Validate Android XML and TV branding contracts
         shell: bash
