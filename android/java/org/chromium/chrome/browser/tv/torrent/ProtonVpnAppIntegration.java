@@ -32,7 +32,7 @@ public final class ProtonVpnAppIntegration implements JlibtorrentTorrentEngine.N
 
     private final Context mContext;
     private final ConnectivityManager mConnectivityManager;
-    private volatile boolean mUserConfirmedProtonConnection;
+    private volatile boolean mUserConfirmedProtonConnection;\n    private volatile Network mConfirmedVpnNetwork;
 
     public ProtonVpnAppIntegration(Context context) {
         if (context == null) throw new IllegalArgumentException("Context is required");
@@ -64,36 +64,50 @@ public final class ProtonVpnAppIntegration implements JlibtorrentTorrentEngine.N
      * this check and torrent activity remains blocked.
      */
     public boolean isVpnNetworkActive() {
-        if (mConnectivityManager == null) return false;
+        return getActiveVpnNetwork() != null;
+    }
+
+    @Nullable
+    private Network getActiveVpnNetwork() {
+        if (mConnectivityManager == null) return null;
         try {
             Network activeNetwork = mConnectivityManager.getActiveNetwork();
-            if (activeNetwork == null) return false;
+            if (activeNetwork == null) return null;
             NetworkCapabilities capabilities =
                     mConnectivityManager.getNetworkCapabilities(activeNetwork);
-            return capabilities != null
-                    && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
-                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+            if (capabilities == null
+                    || !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                    || !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                return null;
+            }
+            return activeNetwork;
         } catch (RuntimeException exception) {
-            return false;
+            return null;
         }
     }
 
     /** Called only after the user confirms Proton displays Connected in its own app. */
     public boolean confirmProtonConnection() {
-        boolean confirmed = isProtonVpnInstalled() && isVpnNetworkActive();
+        Network activeVpn = getActiveVpnNetwork();
+        boolean confirmed = isProtonVpnInstalled() && activeVpn != null;
+        mConfirmedVpnNetwork = confirmed ? activeVpn : null;
         mUserConfirmedProtonConnection = confirmed;
         return confirmed;
     }
 
     public void clearProtonConfirmation() {
         mUserConfirmedProtonConnection = false;
+        mConfirmedVpnNetwork = null;
     }
 
     @Override
     public boolean isVpnConnectedAndProtectingProcess() {
-        return mUserConfirmedProtonConnection
-                && isProtonVpnInstalled()
-                && isVpnNetworkActive();
+        if (!mUserConfirmedProtonConnection || !isProtonVpnInstalled()) return false;
+        Network confirmedVpn = mConfirmedVpnNetwork;
+        Network activeVpn = getActiveVpnNetwork();
+        // Pin protection to the exact VPN network the user confirmed. A tunnel replacement,
+        // disconnect/reconnect, or takeover requires the user to confirm Proton again.
+        return confirmedVpn != null && confirmedVpn.equals(activeVpn);
     }
 
     /** Opens the official Proton VPN app. Returns false if Android cannot launch it. */
