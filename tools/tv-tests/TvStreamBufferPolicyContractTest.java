@@ -35,6 +35,6 @@ public final class TvStreamBufferPolicyContractTest {
                 "buffer duration is measured ahead of playhead");
         check(TvStreamBufferPolicy.bufferedAheadMs(-1L, 0L) == 0L,
                 "unknown buffered position is safe");
-        System.out.println("TV stream buffer policy: 11 assertions passed.");
+        System.out.println("TV stream buffer policy: 12 assertions passed.");
     }
 }
