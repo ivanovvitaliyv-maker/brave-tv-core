@@ -1078,6 +1078,15 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
         mTorrentPanel.show();
     }
 
+    private void stopTorrentStream() {
+        if (mTorrentPanel != null) {
+            mTorrentPanel.stopStream();
+        } else {
+            mTorrentStatusSummary = "";
+            if (mMediaPanel != null) mMediaPanel.setTorrentStatus("");
+        }
+    }
+
     private void closeTorrentPanel() {
         if (mTorrentPanel != null) {
             mTorrentPanel.destroy();
@@ -2757,7 +2766,14 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
             Tab tab = mActivity.getActivityTab();
             WebContents contents = tab == null ? null : tab.getWebContents();
             if (tab == null || contents == null || tab.isNativePage()) return;
-            mMediaPanel = new TvMediaPanel(mActivity, tab, contents, this::returnToControls);
+            mMediaPanel =
+                    new TvMediaPanel(
+                            mActivity,
+                            tab,
+                            contents,
+                            mTorrentStatusSummary,
+                            this::stopTorrentStream,
+                            this::returnToControls);
             mMediaPanel.show();
             mMediaPanel.setTorrentStatus(mTorrentStatusSummary);
         } else if (action == R.string.brave_tv_close_tab) {
@@ -3265,6 +3281,11 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
                                 Math.round(metrics.widthPixels * 0.92f)),
                         ViewGroup.LayoutParams.WRAP_CONTENT);
             }
+        }
+
+        void stopStream() {
+            closeEngine();
+            mStreamUrl = "";
         }
 
         private void closeEngine() {
