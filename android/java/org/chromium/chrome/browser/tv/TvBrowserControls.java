@@ -3149,7 +3149,7 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
                     new TvPresentation.ActionRow(
                             List.of(
                                     new TvPresentation.Action(
-                                            mActivity.getString(R.string.brave_tv_torrent_start_action), true, () -> startEngine(magnet), 1),
+                                            mActivity.getString(R.string.brave_tv_torrent_start_action), isTorrentVpnReady(), () -> startEngine(magnet), 1),
                                     new TvPresentation.Action(mActivity.getString(R.string.brave_tv_magnet_cancel), true, mOnClose, 2))));
             showPanel(
                     mActivity.getString(R.string.brave_tv_torrent_start_title),
