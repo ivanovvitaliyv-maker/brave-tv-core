@@ -5,10 +5,10 @@
 
 package org.chromium.chrome.browser.tv;
 
+import java.io.UnsupportedEncodingException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -227,7 +227,11 @@ public final class TvMagnetUri {
     }
 
     private static String decode(String value) {
-        return URLDecoder.decode(value, StandardCharsets.UTF_8);
+        try {
+            return URLDecoder.decode(value, "UTF-8");
+        } catch (UnsupportedEncodingException exception) {
+            throw new IllegalStateException("UTF-8 is required by Android.", exception);
+        }
     }
 
     private static String sanitizeDisplayName(String value) {
