@@ -5,6 +5,11 @@ on:
     branches: [tv-development]
     paths:
       - "torrent-engine/**"
+      - "android/java/org/chromium/chrome/browser/tv/**"
+      - "android/java/org/chromium/chrome/browser/tv/presentation/BUILD.gn"
+      - "third_party/android_deps/BUILD.gn"
+      - "tools/download_jlibtorrent_android.py"
+      - "DEPS"
       - ".github/workflows/torrent-engine-validation.yml"
   push:
     branches: [feature/torrent-stream-tv-controls]
