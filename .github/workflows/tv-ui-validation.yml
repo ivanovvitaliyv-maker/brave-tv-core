@@ -208,6 +208,7 @@ jobs:
           for source in ("TvMagnetUri.java", "TvMediaSeekSettings.java",
                          "TvMediaStatus.java", "TvStreamServer.java", "TvPosterResolver.java",
                          "TvKenBurnsMotion.java", "TvKenBurnsPosterView.java"):
+              assert source in brave_sources, f"TV helper is missing from Brave Android target: {source}"
 
           presentation = (root / "org/chromium/chrome/browser/tv/presentation/TvPresentation.kt").read_text()
           for token in ("androidx.tv.material3.MaterialTheme", "Color(0xFF0B1016)",
