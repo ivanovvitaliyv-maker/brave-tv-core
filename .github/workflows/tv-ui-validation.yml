@@ -97,6 +97,11 @@ jobs:
           manifest = (root / "AndroidManifest.xml").read_text()
           assert 'android:label="@string/app_name"' in manifest
           assert 'android:banner="@drawable/brave_tv_banner"' in manifest
+          alias = manifest.split("<activity-alias", 1)[1].split("</activity-alias>", 1)[0]
+          assert 'android:exported="true"' in alias
+          assert 'android:targetActivity="org.chromium.chrome.browser.document.ChromeLauncherActivity"' in alias
+          assert 'android.intent.action.MAIN' in alias
+          assert 'android.intent.category.LEANBACK_LAUNCHER' in alias
 
           presentation = (root / "org/chromium/chrome/browser/tv/presentation/TvPresentation.kt").read_text()
           for token in ("androidx.tv.material3.MaterialTheme", "Color(0xFF0B1016)",
@@ -115,8 +120,13 @@ jobs:
               assert token in remote, f"Missing remote input contract: {token}"
           for token in ("elementsModeUsesDpadAndSelect", "pointerModeClampsAndClicks",
                         "longSelectTogglesWithoutClicking", "edgeScrollWaitsForGracePeriod",
-                        "interruptedDirectionRequiresFreshDown", "backReturnsToNativeControls"):
+                        "interruptedDirectionRequiresFreshDown", "backReturnsToNativeControls",
+                        "canceledSelectNeverClicks", "backCancelsPendingSelect",
+                        "viewportResizeClampsAndRequiresFreshDown",
+                        "scrollModeUsesDpadWithoutMovingPointer",
+                        "lostViewportReturnsToControls", "longSelectRepeatTogglesOnlyOnce"):
               assert token in remote_test, f"Missing executable remote regression: {token}"
+          assert "12 tests passed" in remote_test
           assert '"Brave TV"' in presentation_test
           assert '"Rhenium"' not in presentation_test
           print("TV Material 3, branding and remote-navigation contracts validated.")
