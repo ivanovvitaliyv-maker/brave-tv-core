@@ -41,7 +41,7 @@ checks = {
     "no Proton implementation is committed in engine": "Proton" not in engine and "vpn-core-internal" not in engine,
     "Proton app integration uses the official package": 'PROTON_PACKAGE = "ch.protonvpn.android"' in proton,
     "Proton app can be launched by the integration": "getLaunchIntentForPackage(PROTON_PACKAGE)" in proton,
-    "VPN guard checks the process default network": "getActiveNetwork()" in proton and "TRANSPORT_VPN" in proton,
+    "VPN guard checks and pins the process default VPN network": "getActiveNetwork()" in proton and "TRANSPORT_VPN" in proton and "mConfirmedVpnNetwork" in proton and "confirmedVpn.equals(activeVpn)" in proton,
     "VPN guard fails closed until user confirms Proton": "mUserConfirmedProtonConnection" in proton and "return false;" in proton,
     "Proton flow requires explicit provider confirmation": "Proton is connected" in flow and "confirmProtonConnection()" in flow,
     "Proton flow provides app and system settings handoff": "openProtonVpn(mActivity)" in flow and "openAndroidVpnSettings(mActivity)" in flow,
