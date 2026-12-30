@@ -22,6 +22,7 @@ on:
       - "android/java/org/chromium/chrome/browser/tv/TvMediaStatus.java"
       - "android/java/org/chromium/chrome/browser/tv/TvMediaSeekSettings.java"
       - "android/java/org/chromium/chrome/browser/tv/TvStreamServer.java"
+      - "android/brave_java_sources.gni"
       - "tools/tv-tests/TvStreamServerContractTest.java"
       - "tools/tv-tests/TvMediaStatusContractTest.java"
       - "tools/tv-tests/TvMediaSeekSettingsContractTest.java"
@@ -53,6 +54,8 @@ jobs:
             android/java/org/chromium/chrome/browser/tv/TvMediaPanel.java
             android/java/org/chromium/chrome/browser/tv/TvMediaStatus.java
             android/java/org/chromium/chrome/browser/tv/TvMediaSeekSettings.java
+            android/java/org/chromium/chrome/browser/tv/TvStreamServer.java
+            android/brave_java_sources.gni
             android/javatests/org/chromium/chrome/browser/tv/TvPresentationTest.java
             tools/tv-tests
           sparse-checkout-cone-mode: false
@@ -104,7 +107,6 @@ jobs:
           mkdir -p "$classes"
           javac -Xlint:all -Werror -d "$classes" \
             android/java/org/chromium/chrome/browser/tv/TvMediaSeekSettings.java \
-            android/java/org/chromium/chrome/browser/tv/TvStreamServer.java \
             tools/tv-tests/TvMediaSeekSettingsContractTest.java
           java -ea -cp "$classes" TvMediaSeekSettingsContractTest
 
