@@ -2,7 +2,7 @@ name: Brave TV torrent engine validation
 
 on:
   pull_request:
-    branches: [tv-development]
+    branches: [tv-development, feature/tv-magnet-uri-foundation]
     paths:
       - "torrent-engine/**"
       - "android/java/org/chromium/chrome/browser/tv/**"
@@ -15,6 +15,7 @@ on:
     branches: [feature/torrent-stream-tv-controls]
     paths:
       - "torrent-engine/**"
+      - "android/java/org/chromium/chrome/browser/tv/torrent/**"
       - ".github/workflows/torrent-engine-validation.yml"
   workflow_dispatch:
 
