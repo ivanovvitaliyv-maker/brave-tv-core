@@ -41,10 +41,13 @@ public final class TvStreamServer implements AutoCloseable {
     private static final int BUFFER_SIZE = 64 * 1024;
 
     /** Random-access source. Implementations must wait for verified bytes before returning them. */
-    public interface StreamSource {
+    public interface StreamSource extends AutoCloseable {
         long size() throws IOException;
         String mimeType();
+        /** Blocks until requested bytes are verified and available; -1 is reserved for EOF. */
         int readAt(long position, byte[] buffer, int offset, int length) throws IOException;
+        /** Releases the owning torrent/file session when the player closes. */
+        @Override default void close() {}
     }
 
     private static final class Entry {
