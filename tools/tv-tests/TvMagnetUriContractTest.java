@@ -40,6 +40,19 @@ public final class TvMagnetUriContractTest {
                 "short BTIH must be rejected");
         check(TvMagnetUri.parse("magnet:?xt=urn:btmh:1220abcd") == null,
                 "unsupported or truncated BTMH must be rejected");
+        check(TvMagnetUri.parse("magnet:?xt=urn:btih:" + HASH
+                        + "&xt=urn:btih:" + HASH) != null,
+                "duplicate identical supported topics must be accepted");
+        check(TvMagnetUri.parse("magnet:?xt=urn:btih:" + HASH
+                        + "&xt=urn:btih:ffffffffffffffffffffffffffffffffffffffff") == null,
+                "conflicting supported topics must be rejected");
+        check(TvMagnetUri.parse("magnet:?xt=urn:btih:" + HASH
+                        + "&xt=urn:btih:short") == null,
+                "malformed supported topic must not be silently ignored");
+        check(TvMagnetUri.parse("magnet:?xt=urn:btih:" + HASH
+                        + "&xt=urn:btmh:1220"
+                        + "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef") == null,
+                "mixed BTIH and BTMH identities must be rejected");
         check(TvMagnetUri.parse("magnet:?xt=%GG") == null,
                 "invalid percent escape must be rejected");
         check(TvMagnetUri.parse("magnet:?xt=urn:btih:" + HASH + "#fragment") == null,
