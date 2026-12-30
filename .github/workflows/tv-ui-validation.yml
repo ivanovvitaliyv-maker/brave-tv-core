@@ -53,8 +53,8 @@ jobs:
           set -euo pipefail
           classes="$RUNNER_TEMP/tv-remote-classes"
           mkdir -p "$classes"
-          javac -Xlint:all -Werror -d "$classes" \\
-            android/java/org/chromium/chrome/browser/tv/TvRemoteInput.java \\
+          javac -Xlint:all -Werror -d "$classes" \
+            android/java/org/chromium/chrome/browser/tv/TvRemoteInput.java \
             tools/tv-tests/TvRemoteInputContractTest.java
           java -ea -cp "$classes" TvRemoteInputContractTest
 
