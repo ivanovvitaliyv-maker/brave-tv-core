@@ -29,6 +29,7 @@ checks = {
     "VPN guard is mandatory and fail closed": "networkGuard == null" in engine and "return false;" in engine and "mVpnBlocked" in engine,
     "VPN loss pauses native transfer": "handle.pause()" in engine and "VPN protection was lost" in engine,
     "cancellation wakes blocked readers": "mReadLock.notifyAll()" in engine and "Torrent session was cancelled" in engine,
+    "pre-player torrent flow follows Activity lifecycle": "LifecycleEventObserver" in flow and "Lifecycle.Event.ON_STOP" in flow and "Lifecycle.Event.ON_DESTROY" in flow,
     "P2P upload consent is explicit": "Agree and continue" in flow and "userAcceptedP2pSharing" in engine,
     "file picker requires a user choice": "Choose a video" in flow and ".setItems(labels" in flow,
     "torrent stream reaches existing Media3 player": "TvVideoPlayerDialog.showTorrent" in flow and "TvTorrentDataSource.Factory(mTorrentSource)" in player,
