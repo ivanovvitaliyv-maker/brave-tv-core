@@ -1765,6 +1765,11 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
         }
         // Magnet links use the native Media3 player and never enter Chromium navigation.
         if (text.regionMatches(true, 0, "magnet:", 0, 7)) {
+            Tab magnetTab = context.tab;
+            if (magnetTab == null || magnetTab.isIncognito()) {
+                state.setError(mActivity.getString(R.string.brave_tv_address_invalid));
+                return;
+            }
             TvMagnetUri magnet = TvMagnetUri.parse(text);
             if (magnet == null) {
                 state.setError(mActivity.getString(R.string.brave_tv_address_invalid));
