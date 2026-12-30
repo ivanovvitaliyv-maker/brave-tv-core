@@ -13,7 +13,7 @@ public final class TvMediaStatusContractTest {
 
     private static void metadataIsSafeAndReadable() {
         String label = TvMediaStatus.formatMetadata(
-                "  A film\nTitle ", "  Director  ", "  Album  ", "example.com");
+                "  A film\nTitle ", "  Director  ", "  Album  ", "example.com", "Web media");
         check("A filmTitle · Director · Album".equals(label),
                 "metadata should be trimmed and control characters removed");
         check("example.com".equals(TvMediaStatus.formatMetadata(null, "", "", "example.com", "Web media")),
