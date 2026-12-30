@@ -1050,7 +1050,7 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
                 context);
         actions.add(
                 new TvPresentation.Action(
-                        "Magnet stream",
+                        mActivity.getString(R.string.brave_tv_magnet_stream_action),
                         tab != null && !tab.isIncognito(),
                         () -> showTorrentPanel(context),
                         0,
@@ -3059,14 +3059,14 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
             mEditorState = state;
             TvAddressEditor.Labels labels =
                     new TvAddressEditor.Labels(
-                            "Open magnet link",
-                            "Paste a magnet link to stream a video.",
-                            "Continue",
-                            "Clear",
-                            "Cancel",
+                            mActivity.getString(R.string.brave_tv_magnet_open_title),
+                            mActivity.getString(R.string.brave_tv_magnet_open_description),
+                            mActivity.getString(R.string.brave_tv_magnet_continue),
+                            mActivity.getString(R.string.brave_tv_magnet_clear),
+                            mActivity.getString(R.string.brave_tv_magnet_cancel),
                             "",
-                            "magnet:?xt=urn:btih:…",
-                            "Magnet link is too long.");
+                            mActivity.getString(R.string.brave_tv_magnet_hint),
+                            mActivity.getString(R.string.brave_tv_magnet_too_long));
             View content =
                     TvAddressEditor.create(
                             mActivity,
@@ -3111,7 +3111,7 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
             if (!isUsable()) return;
             TvMagnetUri.ParsedLink parsed = TvMagnetUri.parse(input);
             if (parsed == null) {
-                if (mEditorState != null) mEditorState.setError("This magnet link is not supported.");
+                if (mEditorState != null) mEditorState.setError(mActivity.getString(R.string.brave_tv_magnet_unsupported));
                 return;
             }
             String safeMagnet = buildSafeMagnetUri(parsed);
@@ -3132,29 +3132,28 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
         }
 
         private void showConsent(String magnet, String displayName) {
-            String title = displayName.isEmpty() ? "Torrent video" : displayName;
+            String title = TvMediaStatus.sanitizeLabel(displayName, mActivity.getString(R.string.brave_tv_torrent_title_fallback));
             List<TvPresentation.PanelEntry> entries = new ArrayList<>();
             entries.add(new TvPresentation.Description(title, true));
             entries.add(
                     new TvPresentation.Description(
-                            "BitTorrent may upload pieces from this device to other peers. "
-                                    + "Only stream content you have permission to access.",
+                            mActivity.getString(R.string.brave_tv_torrent_p2p_consent),
                             false));
             entries.add(
                     new TvPresentation.Description(
                             isTorrentVpnReady()
-                                    ? "Proton VPN protection is active."
-                                    : "A connected Proton VPN tunnel is required before any torrent traffic.",
+                                    ? mActivity.getString(R.string.brave_tv_torrent_vpn_active)
+                                    : mActivity.getString(R.string.brave_tv_torrent_vpn_required),
                             true));
             entries.add(
                     new TvPresentation.ActionRow(
                             List.of(
                                     new TvPresentation.Action(
-                                            "Start stream", true, () -> startEngine(magnet), 1),
-                                    new TvPresentation.Action("Cancel", true, mOnClose, 2))));
+                                            mActivity.getString(R.string.brave_tv_torrent_start_action), true, () -> startEngine(magnet), 1),
+                                    new TvPresentation.Action(mActivity.getString(R.string.brave_tv_magnet_cancel), true, mOnClose, 2))));
             showPanel(
-                    "Start torrent stream",
-                    "Private, VPN-protected playback",
+                    mActivity.getString(R.string.brave_tv_torrent_start_title),
+                    mActivity.getString(R.string.brave_tv_torrent_start_subtitle),
                     entries,
                     1,
                     mOnClose);
@@ -3165,12 +3164,12 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
             dismiss();
             closeEngine();
             List<TvPresentation.PanelEntry> entries = new ArrayList<>();
-            mStatusText = new TvPresentation.Description("Resolving magnet link…", true);
+            mStatusText = new TvPresentation.Description(mActivity.getString(R.string.brave_tv_torrent_resolving), true);
             entries.add(mStatusText);
             entries.add(
                     new TvPresentation.ActionRow(
                             List.of(new TvPresentation.Action("Cancel", true, mOnClose, 2))));
-            showPanel("Torrent stream", "Preparing video", entries, 2, mOnClose);
+            showPanel(mActivity.getString(R.string.brave_tv_torrent_panel_title), mActivity.getString(R.string.brave_tv_torrent_preparing), entries, 2, mOnClose);
 
             mEngine = new TorrentStreamEngine(mActivity, TvBrowserControls::isTorrentVpnReady);
             mEngine.start(
@@ -3180,21 +3179,22 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
                         @Override
                         public void onStatus(TorrentStreamEngine.Status status) {
                             if (mPanelDestroyed || mStatusText == null) return;
-                            String progress =
-                                    String.format(
-                                            Locale.ROOT,
-                                            "%s · %d%% · %s/s · %d peers",
+                            int percent = Math.round(status.progress * 100f);
+                            String rate = formatRate(status.downloadBytesPerSecond);
+                            String safeTitle =
+                                    TvMediaStatus.sanitizeLabel(
                                             status.title,
-                                            Math.round(status.progress * 100f),
-                                            formatRate(status.downloadBytesPerSecond),
-                                            status.peers);
-                            mStatusText.setText(progress);
+                                            mActivity.getString(R.string.brave_tv_torrent_title_fallback));
+                            mStatusText.setText(
+                                    mActivity.getString(
+                                            R.string.brave_tv_torrent_status,
+                                            safeTitle,
+                                            percent,
+                                            rate,
+                                            status.peers));
                             mTorrentStatusSummary =
-                                    String.format(
-                                            Locale.ROOT,
-                                            "Torrent %d%% · %s/s",
-                                            Math.round(status.progress * 100f),
-                                            formatRate(status.downloadBytesPerSecond));
+                                    mActivity.getString(
+                                            R.string.brave_tv_torrent_status_summary, percent, rate);
                             if (mMediaPanel != null) {
                                 mMediaPanel.setTorrentStatus(mTorrentStatusSummary);
                             }
@@ -3207,7 +3207,7 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
                                 return;
                             }
                             mStreamUrl = url;
-                            mTorrentStatusSummary = "Torrent streaming";
+                            mTorrentStatusSummary = mActivity.getString(R.string.brave_tv_torrent_streaming);
                             if (mMediaPanel != null) {
                                 mMediaPanel.setTorrentStatus(mTorrentStatusSummary);
                             }
@@ -3216,18 +3216,41 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
                         }
 
                         @Override
-                        public void onError(String message) {
+                        public void onError(TorrentStreamEngine.ErrorCode error) {
                             if (mPanelDestroyed || mStatusText == null) return;
-                            mStatusText.setText(message);
+                            mStatusText.setText(errorMessage(error));
                             mTorrentStatusSummary =
-                                    message.toLowerCase(Locale.ROOT).contains("vpn")
-                                            ? "Torrent paused · VPN required"
-                                            : "Torrent error";
+                                    error == TorrentStreamEngine.ErrorCode.VPN_LOST
+                                                    || error == TorrentStreamEngine.ErrorCode.VPN_REQUIRED
+                                            ? mActivity.getString(R.string.brave_tv_torrent_paused_vpn)
+                                            : mActivity.getString(R.string.brave_tv_torrent_error);
                             if (mMediaPanel != null) {
                                 mMediaPanel.setTorrentStatus(mTorrentStatusSummary);
                             }
                         }
                     });
+        }
+
+        private String errorMessage(TorrentStreamEngine.ErrorCode error) {
+            switch (error) {
+                case P2P_CONSENT_REQUIRED:
+                    return mActivity.getString(R.string.brave_tv_torrent_error_p2p_consent);
+                case VPN_REQUIRED:
+                case VPN_LOST:
+                    return mActivity.getString(R.string.brave_tv_torrent_error_vpn);
+                case INVALID_MAGNET:
+                    return mActivity.getString(R.string.brave_tv_torrent_error_invalid_magnet);
+                case STORAGE_ERROR:
+                    return mActivity.getString(R.string.brave_tv_torrent_error_storage);
+                case NO_SUPPORTED_VIDEO:
+                    return mActivity.getString(R.string.brave_tv_torrent_error_no_video);
+                case SERVER_STOPPED:
+                    return mActivity.getString(R.string.brave_tv_torrent_error_server);
+                case ENGINE_ERROR:
+                case STREAM_ERROR:
+                default:
+                    return mActivity.getString(R.string.brave_tv_torrent_error_engine);
+            }
         }
 
         private String formatRate(int bytesPerSecond) {
