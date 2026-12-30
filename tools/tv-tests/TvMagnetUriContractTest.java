@@ -80,10 +80,30 @@ public final class TvMagnetUriContractTest {
                 "decoded display names must have control characters removed");
     }
 
+    private static void canonicalizesEngineHandoff() {
+        String input = "magnet:?xt=urn:btih:" + HASH
+                + "&dn=My%20Video"
+                + "&tr=https%3A%2F%2Ftracker.example%2Fannounce"
+                + "&x.pe=192.0.2.1%3A6881"
+                + "&ws=https%3A%2F%2Fevil.example%2Fpayload";
+        TvMagnetUri parsed = TvMagnetUri.parse(input);
+        check(parsed != null, "valid BTIH magnet with extensions must parse");
+        String canonical = parsed.toCanonicalMagnetUri();
+        check(canonical.startsWith("magnet:?xt=urn%3Abtih%3A" + HASH),
+                "validated info hash must be safely re-encoded");
+        check(canonical.contains("&dn=My%20Video"), "display name must be safely re-encoded");
+        check(canonical.contains("&tr=https%3A%2F%2Ftracker.example%2Fannounce"),
+                "validated tracker must be preserved");
+        check(!canonical.contains("x.pe="), "peer-address extension must be discarded");
+        check(!canonical.contains("ws="), "web-seed extension must be discarded");
+        check(!canonical.contains("evil.example"), "unvalidated extension destinations must not reach engine");
+    }
+
     public static void main(String[] args) {
         acceptsSupportedTopics();
         rejectsMalformedOrUnsupportedInput();
         boundsAndSanitizesMetadata();
-        System.out.println("3 magnet parser contract groups passed.");
+        canonicalizesEngineHandoff();
+        System.out.println("4 magnet parser contract groups passed.");
     }
 }
