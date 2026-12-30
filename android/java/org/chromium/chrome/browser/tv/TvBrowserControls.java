@@ -3168,7 +3168,7 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
             entries.add(mStatusText);
             entries.add(
                     new TvPresentation.ActionRow(
-                            List.of(new TvPresentation.Action("Cancel", true, mOnClose, 2))));
+                            List.of(new TvPresentation.Action(mActivity.getString(R.string.brave_tv_magnet_cancel), true, mOnClose, 2))));
             showPanel(mActivity.getString(R.string.brave_tv_torrent_panel_title), mActivity.getString(R.string.brave_tv_torrent_preparing), entries, 2, mOnClose);
 
             mEngine = new TorrentStreamEngine(mActivity, TvBrowserControls::isTorrentVpnReady);
