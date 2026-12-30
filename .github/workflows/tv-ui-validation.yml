@@ -256,7 +256,7 @@ jobs:
           assert "androidx.media3.exoplayer.ExoPlayer" in player
           assert "TvVideoPlayerDialog.show(" in downloads
           assert "TvStreamBufferPolicy.shouldStartPlayback" in player
-          assert "TvVideoPlayerDialog.showTorrent(" in player
+          assert "public static TvVideoPlayerDialog showTorrent(" in player
           assert "TvBufferIndicatorView" in player
           assert "ProgressiveMediaSource" in player
           torrent_source = (root / "org/chromium/chrome/browser/tv/TvTorrentDataSource.java").read_text()
