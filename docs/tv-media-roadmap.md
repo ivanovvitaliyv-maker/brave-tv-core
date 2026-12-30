@@ -12,11 +12,11 @@ The TV source tree now contains `TvMagnetUri`, a small input-boundary parser. It
 
 The parser deliberately performs no network activity. It does not contact trackers or peers, fetch metadata, select files, download pieces, store content, or play media. Its host-JVM contract tests run in the lightweight TV validation workflow.
 
-This foundation is not a user-facing torrent feature and must not be described as streaming support.
+This foundation is not a user-facing torrent feature and must not be described as streaming support. At this stage it is not yet connected to the TV address editor, the torrent engine, or the complete Android GN application target; the lightweight workflow compiles and tests the parser independently.
 
 ## Target architecture
 
-1. **Intake:** recognize and validate magnet URIs before routing them through ordinary web search/navigation.
+1. **Build integration and intake:** add the parser to the real Android GN Java target, then recognize and validate magnet URIs in the TV address editor and remote-input paths before ordinary web search/navigation.
 2. **Torrent engine:** isolate the chosen engine behind a narrow lifecycle-aware interface. Before selecting a dependency, review its current maintenance, Android ABI coverage, native packaging, license, security history, and Android TV compatibility.
 3. **Metadata and file selection:** show the torrent name, available files, sizes, and explicit user selection. Do not silently download every file.
 4. **Progressive playback:** use a seekable data source backed by torrent piece availability. Prioritize pieces needed for the current playback window and nearby seek targets; do not mistake sequential downloading for streaming.
@@ -30,4 +30,5 @@ This foundation is not a user-facing torrent feature and must not be described a
 - Engine tests cover cancellation, metadata timeout, tracker/peer errors, file selection, storage limits, pause/resume, and cleanup.
 - Playback tests cover startup buffering, sequential playback, seeking to unavailable pieces, repeated seeks, subtitles, audio-track changes, and graceful failure.
 - TV tests cover D-pad focus, remote play/pause/seek, back navigation, status announcements, and recovery after network/VPN changes.
+- The parser must be included in the full Android application target before it is treated as integrated production code.
 - No APK or end-to-end torrent playback claim is made until a complete Android build and device test have passed.
