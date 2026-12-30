@@ -65,10 +65,19 @@ public final class TvMagnetUri {
             if (key == null || value == null) return null;
 
             if ("xt".equalsIgnoreCase(key)) {
-                Topic topic = parseTopic(value);
-                if (topic != null && hashType == null) {
-                    hashType = topic.type;
-                    exactTopic = topic.value;
+                String lowerTopic = value.toLowerCase(Locale.ROOT);
+                boolean supportedTopic =
+                        lowerTopic.startsWith("urn:btih:") || lowerTopic.startsWith("urn:btmh:");
+                if (supportedTopic) {
+                    Topic topic = parseTopic(value);
+                    // Do not let the eventual engine choose a different identity from the UI.
+                    if (topic == null) return null;
+                    if (hashType == null) {
+                        hashType = topic.type;
+                        exactTopic = topic.value;
+                    } else if (hashType != topic.type || !exactTopic.equals(topic.value)) {
+                        return null;
+                    }
                 }
             } else if ("dn".equalsIgnoreCase(key)) {
                 if (displayName.isEmpty()) displayName = sanitizeName(value);
