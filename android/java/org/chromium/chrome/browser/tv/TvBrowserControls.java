@@ -3109,7 +3109,7 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
 
         private void validateAndConfirm(String input) {
             if (!isUsable()) return;
-            TvMagnetUri parsed = TvMagnetUri.parse(input);
+            TvMagnetUri.ParsedLink parsed = TvMagnetUri.parse(input);
             if (parsed == null) {
                 if (mEditorState != null) mEditorState.setError("This magnet link is not supported.");
                 return;
@@ -3119,7 +3119,7 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
             showConsent(safeMagnet, parsed.getDisplayName());
         }
 
-        private String buildSafeMagnetUri(TvMagnetUri parsed) {
+        private String buildSafeMagnetUri(TvMagnetUri.ParsedLink parsed) {
             StringBuilder result =
                     new StringBuilder("magnet:?xt=").append(Uri.encode(parsed.getExactTopic()));
             if (!parsed.getDisplayName().isEmpty()) {
