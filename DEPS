@@ -229,6 +229,13 @@ hooks = [
                'src/brave/third_party/ast-grep/ast-grep-win']
   },
   {
+    # jlibtorrent is a pinned, checksum-verified Android AAR used by the TV
+    # progressive-streaming engine. The hook also generates Chromium's .info file.
+    'name': 'download_jlibtorrent_android',
+    'pattern': '.',
+    'action': ['python3', 'tools/download_jlibtorrent_android.py'],
+  },
+  {
     'name': 'download_node',
     'pattern': '.',
     'action': ['vpython3',
