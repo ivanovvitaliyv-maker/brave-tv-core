@@ -11,14 +11,14 @@ android {
         }
     }
     sourceSets.getByName("main").java.apply {
-        // This module lives at repo/torrent-engine/torrent-engine, so two parent levels
-        // reach the repository root. Compile only the production backend's real dependencies.
-        srcDir("../../android/java/org/chromium/chrome/browser/tv/torrent")
-        srcDir("../../android/java/org/chromium/chrome/browser/tv")
-        include("JlibtorrentTorrentEngine.java")
-        include("ProtonVpnAppIntegration.java")
-        include("TvTorrentStreamSource.java")
-        include("TvStreamServer.java")
+        // This module lives at repo/torrent-engine/torrent-engine. Use one common source root
+        // so include patterns are anchored to the real package paths and cannot pull in the
+        // rest of Brave's TV browser UI (which depends on the full Chromium build graph).
+        srcDir("../../android/java")
+        include("org/chromium/chrome/browser/tv/torrent/JlibtorrentTorrentEngine.java")
+        include("org/chromium/chrome/browser/tv/torrent/ProtonVpnAppIntegration.java")
+        include("org/chromium/chrome/browser/tv/torrent/TvTorrentStreamSource.java")
+        include("org/chromium/chrome/browser/tv/TvStreamServer.java")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
