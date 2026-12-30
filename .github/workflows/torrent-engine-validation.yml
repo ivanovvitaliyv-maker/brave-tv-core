@@ -1,0 +1,52 @@
+name: Brave TV torrent engine validation
+
+on:
+  pull_request:
+    branches: [tv-development]
+    paths:
+      - "torrent-engine/**"
+      - ".github/workflows/torrent-engine-validation.yml"
+  push:
+    branches: [feature/torrent-stream-tv-controls]
+    paths:
+      - "torrent-engine/**"
+      - ".github/workflows/torrent-engine-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  assemble-torrent-engine:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 36 build tools
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Assemble Android torrent engine AAR
+        run: gradle -p torrent-engine :torrent-engine:assembleRelease --no-daemon
+
+      - name: Upload engine AAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: brave-tv-torrent-engine-aar
+          path: torrent-engine/torrent-engine/build/outputs/aar/torrent-engine-release.aar
+          if-no-files-found: error
+          retention-days: 14
