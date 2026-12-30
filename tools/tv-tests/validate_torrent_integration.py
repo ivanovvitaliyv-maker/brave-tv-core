@@ -5,6 +5,8 @@
 # You can obtain one at https://mozilla.org/MPL/2.0/.
 
 from pathlib import Path
+import re
+import xml.etree.ElementTree as ET
 
 root = Path(__file__).resolve().parents[2]
 read = lambda path: (root / path).read_text(encoding="utf-8")
@@ -21,6 +23,15 @@ deps_gn = read("third_party/android_deps/BUILD.gn")
 deps = read("DEPS")
 bootstrap = read("tools/download_jlibtorrent_android.py")
 seek = read("android/java/org/chromium/chrome/browser/tv/TvMediaSeekInterval.java")
+
+resource_root = ET.fromstring(resources)
+resource_names = {node.attrib["name"] for node in resource_root.findall("string")}
+resource_refs = set(
+    re.findall(
+        r"R\\.string\\.(brave_tv_(?:magnet|torrent|media)_[A-Za-z0-9_]+)",
+        controls + "\\n" + media,
+    )
+)
 
 checks = {
     "TV menu exposes magnet streaming": "brave_tv_magnet_stream_action" in controls and "Magnet stream" in resources,
@@ -51,6 +62,7 @@ checks = {
     "engine errors use typed codes": "enum ErrorCode" in engine and "onError(ErrorCode error)" in engine,
     "conflicting magnet identities are rejected": "!exactTopic.equals(topic.exactTopic)" in parser,
     "media and torrent strings are localized": "brave_tv_torrent_status" in resources and "brave_tv_media_seek_interval" in resources,
+    "all media and torrent R.string references exist": resource_refs.issubset(resource_names),
     "active torrent can be stopped from playback controls": (
         "brave_tv_media_stop_torrent" in media
         and "Stop torrent" in resources
