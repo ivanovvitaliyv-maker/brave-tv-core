@@ -442,11 +442,16 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
         if (mPlayer == null || mClosed) return;
         long bufferedAheadMs = TvStreamBufferPolicy.bufferedAheadMs(
                 mPlayer.getBufferedPosition(), mPlayer.getCurrentPosition());
-        if (!mHasStartedPlayback && TvStreamBufferPolicy.shouldStartPlayback(bufferedAheadMs)) {
+        long durationMs = mPlayer.getDuration();
+        if (!mHasStartedPlayback
+                && TvStreamBufferPolicy.shouldStartPlayback(bufferedAheadMs, durationMs)) {
             mHasStartedPlayback = true;
             mPlayer.play();
         }
+        boolean fullyBuffered = TvStreamBufferPolicy.isFullyBuffered(
+                mPlayer.getBufferedPosition(), durationMs);
         boolean showIndicator = mHasStartedPlayback && mPlayer.getPlayWhenReady()
+                && !fullyBuffered
                 && TvStreamBufferPolicy.shouldShowLowBufferIndicator(
                         mBufferIndicator.getVisibility() == View.VISIBLE, bufferedAheadMs);
         mBufferIndicator.setVisibility(showIndicator ? View.VISIBLE : View.GONE);
