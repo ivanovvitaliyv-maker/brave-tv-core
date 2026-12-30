@@ -43,7 +43,7 @@ import java.util.concurrent.TimeUnit;
  * explicit file choice; VerifiedReader reads map file offsets to libtorrent pieces and expose
  * bytes only after libtorrent reports the corresponding piece verified.
  */
-public final class JlibtorrentTorrentEngine implements TvTorrentStreamSource.VerifiedReader {
+public final class JlibtorrentTorrentEngine implements TvTorrentStreamSource.VerifiedReader, TvTorrentStreamSource.PausableReader {
     private static final long METADATA_TIMEOUT_SECONDS = 120;
     private static final long PIECE_TIMEOUT_MILLIS = 180_000;
     private static final long POLL_MILLIS = 100;
@@ -286,6 +286,7 @@ public final class JlibtorrentTorrentEngine implements TvTorrentStreamSource.Ver
         }
     }
 
+    @Override
     public void pause() {
         mEngine.execute(() -> {
             if (mClosed) return;
@@ -298,6 +299,7 @@ public final class JlibtorrentTorrentEngine implements TvTorrentStreamSource.Ver
     }
 
     /** Resume is explicit and is refused until the process is protected by the VPN again. */
+    @Override
     public void resume() {
         mEngine.execute(() -> {
             if (mClosed) return;
