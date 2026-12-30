@@ -5,6 +5,8 @@
 
 package org.chromium.chrome.browser.tv;
 
+import android.os.SystemClock;
+
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 
@@ -20,6 +22,8 @@ import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.media_session.mojom.MediaSession.SuspendType;
 import org.chromium.media_session.mojom.MediaSessionAction;
+import org.chromium.services.media_session.MediaMetadata;
+import org.chromium.services.media_session.MediaPosition;
 
 import java.util.Set;
 
@@ -32,6 +36,8 @@ final class TvMediaPanel {
     private final @Nullable MediaSessionObserver mObserver;
     private final TvBrowserPanel mPanel;
     private final Runnable mOnClose;
+    private final TvPresentation.Description mTrackInfo;
+    private final TvPresentation.Description mPositionInfo;
     private final TvPresentation.Action mPlayPause;
     private final TvPresentation.Action mBackward;
     private final TvPresentation.Action mForward;
@@ -78,6 +84,8 @@ final class TvMediaPanel {
                         activity.getString(R.string.brave_tv_playback),
                         activity.getString(R.string.brave_tv_playback_description),
                         R.string.brave_tv_play);
+        mTrackInfo = mPanel.addDescription("Web media", true);
+        mPositionInfo = mPanel.addDescription("Position unavailable", false);
         mPlayPause = mPanel.addAction(R.string.brave_tv_play, mControllable, this::togglePlayback);
         mBackward = mPanel.addAction(R.string.brave_tv_seek_backward, false, () -> seek(-10000));
         mForward = mPanel.addAction(R.string.brave_tv_seek_forward, false, () -> seek(10000));
@@ -93,6 +101,31 @@ final class TvMediaPanel {
                                 mControllable = controllable;
                                 mSuspended = suspended;
                                 updateButtons();
+                            }
+
+                            @Override
+                            public void mediaSessionMetadataChanged(@Nullable MediaMetadata metadata) {
+                                if (!isUsable()) return;
+                                mTrackInfo.setText(
+                                        TvMediaStatus.formatMetadata(
+                                                metadata == null ? null : metadata.getTitle(),
+                                                metadata == null ? null : metadata.getArtist(),
+                                                metadata == null ? null : metadata.getAlbum(),
+                                                metadata == null ? null : metadata.getSourceTitle()));
+                            }
+
+                            @Override
+                            public void mediaSessionPositionChanged(@Nullable MediaPosition position) {
+                                if (!isUsable()) return;
+                                mPositionInfo.setText(
+                                        position == null
+                                                ? "Position unavailable"
+                                                : TvMediaStatus.formatPosition(
+                                                        position.getDuration(),
+                                                        position.getPosition(),
+                                                        position.getPlaybackRate(),
+                                                        position.getLastUpdatedTime(),
+                                                        SystemClock.elapsedRealtime()));
                             }
 
                             @Override
