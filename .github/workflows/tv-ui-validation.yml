@@ -5,6 +5,7 @@ on:
     branches:
       - tv-development
       - ui/material3-minimal-tv
+      - feature/tv-magnet-uri-foundation
   pull_request:
     branches:
       - tv-development
@@ -16,6 +17,21 @@ on:
       - "android/java/brave-res/drawable/brave_tv_*.xml"
       - "android/java/org/chromium/chrome/browser/tv/presentation/TvPresentation.kt"
       - "android/java/org/chromium/chrome/browser/tv/TvRemoteInput.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvMediaPanel.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvMediaStatus.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvMediaSeekSettings.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvStreamServer.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvPosterResolver.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvKenBurnsMotion.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvKenBurnsPosterView.java"
+      - "tools/tv-tests/TvKenBurnsMotionContractTest.java"
+      - "android/brave_java_sources.gni"
+      - "tools/tv-tests/TvStreamServerContractTest.java"
+      - "tools/tv-tests/TvPosterResolverContractTest.java"
+      - "tools/tv-tests/TvMediaStatusContractTest.java"
+      - "tools/tv-tests/TvMediaSeekSettingsContractTest.java"
+      - "tools/tv-tests/TvMagnetUriContractTest.java"
       - "android/javatests/org/chromium/chrome/browser/tv/TvPresentationTest.java"
       - "tools/tv-tests/**"
       - ".github/workflows/tv-ui-validation.yml"
@@ -39,6 +55,15 @@ jobs:
             android/java/brave-res/drawable
             android/java/org/chromium/chrome/browser/tv/presentation/TvPresentation.kt
             android/java/org/chromium/chrome/browser/tv/TvRemoteInput.java
+            android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java
+            android/java/org/chromium/chrome/browser/tv/TvMediaPanel.java
+            android/java/org/chromium/chrome/browser/tv/TvMediaStatus.java
+            android/java/org/chromium/chrome/browser/tv/TvMediaSeekSettings.java
+            android/java/org/chromium/chrome/browser/tv/TvStreamServer.java
+            android/java/org/chromium/chrome/browser/tv/TvPosterResolver.java
+            android/java/org/chromium/chrome/browser/tv/TvKenBurnsMotion.java
+            android/java/org/chromium/chrome/browser/tv/TvKenBurnsPosterView.java
+            android/brave_java_sources.gni
             android/javatests/org/chromium/chrome/browser/tv/TvPresentationTest.java
             tools/tv-tests
           sparse-checkout-cone-mode: false
@@ -59,6 +84,72 @@ jobs:
             android/java/org/chromium/chrome/browser/tv/TvRemoteInput.java \
             tools/tv-tests/TvRemoteInputContractTest.java
           java -ea -cp "$classes" TvRemoteInputContractTest
+
+      - name: Run bounded magnet URI parser contract tests on the host JVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          classes="$RUNNER_TEMP/tv-magnet-classes"
+          mkdir -p "$classes"
+          javac -Xlint:all -Werror -d "$classes" \
+            android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java \
+            tools/tv-tests/TvMagnetUriContractTest.java
+          java -ea -cp "$classes" TvMagnetUriContractTest
+
+      - name: Run media-session presentation contract tests on the host JVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          classes="$RUNNER_TEMP/tv-media-classes"
+          mkdir -p "$classes"
+          javac -Xlint:all -Werror -d "$classes" \
+            android/java/org/chromium/chrome/browser/tv/TvMediaStatus.java \
+            tools/tv-tests/TvMediaStatusContractTest.java
+          java -ea -cp "$classes" TvMediaStatusContractTest
+
+      - name: Run selectable seek interval contract tests on the host JVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          classes="$RUNNER_TEMP/tv-seek-classes"
+          mkdir -p "$classes"
+          javac -Xlint:all -Werror -d "$classes" \
+            android/java/org/chromium/chrome/browser/tv/TvMediaSeekSettings.java \
+            tools/tv-tests/TvMediaSeekSettingsContractTest.java
+          java -ea -cp "$classes" TvMediaSeekSettingsContractTest
+
+      - name: Run loopback video byte-range contract tests on the host JVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          classes="$RUNNER_TEMP/tv-stream-classes"
+          mkdir -p "$classes"
+          javac -Xlint:all -Werror -d "$classes" \
+            android/java/org/chromium/chrome/browser/tv/TvStreamServer.java \
+            tools/tv-tests/TvStreamServerContractTest.java
+          java -ea -cp "$classes" TvStreamServerContractTest
+
+      - name: Run movie poster sidecar discovery contract tests on the host JVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          classes="$RUNNER_TEMP/tv-poster-classes"
+          mkdir -p "$classes"
+          javac -Xlint:all -Werror -d "$classes" \
+            android/java/org/chromium/chrome/browser/tv/TvPosterResolver.java \
+            tools/tv-tests/TvPosterResolverContractTest.java
+          java -ea -cp "$classes" TvPosterResolverContractTest
+
+      - name: Run bounded poster-only Ken Burns motion contract tests on the host JVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          classes="$RUNNER_TEMP/tv-ken-burns-classes"
+          mkdir -p "$classes"
+          javac -Xlint:all -Werror -d "$classes" \
+            android/java/org/chromium/chrome/browser/tv/TvKenBurnsMotion.java \
+            tools/tv-tests/TvKenBurnsMotionContractTest.java
+          java -ea -cp "$classes" TvKenBurnsMotionContractTest
 
       - name: Validate Android XML and TV branding contracts
         shell: bash
@@ -113,6 +204,12 @@ jobs:
           assert 'android.intent.action.MAIN' in alias
           assert 'android.intent.category.LEANBACK_LAUNCHER' in alias
 
+          brave_sources = pathlib.Path("android/brave_java_sources.gni").read_text()
+          for source in ("TvMagnetUri.java", "TvMediaSeekSettings.java",
+                         "TvMediaStatus.java", "TvStreamServer.java", "TvPosterResolver.java",
+                         "TvKenBurnsMotion.java", "TvKenBurnsPosterView.java"):
+              assert source in brave_sources, f"TV helper is missing from Brave Android target: {source}"
+
           presentation = (root / "org/chromium/chrome/browser/tv/presentation/TvPresentation.kt").read_text()
           for token in ("androidx.tv.material3.MaterialTheme", "Color(0xFF0B1016)",
                         "Color(0xFF171F29)", "Color(0xFF9FE8C3)"):
@@ -159,7 +256,6 @@ jobs:
           cp android/java/brave-res/drawable/brave_tv_icon.xml "$res/drawable/"
           cp android/java/brave-res/drawable/brave_tv_banner.xml "$res/drawable/"
           cp android/java/res/drawable-television-v26/ic_launcher.xml "$res/drawable-television-v26/"
-          cp android/java/res/drawable-television-v33/ic_launcher.xml "$res/drawable-television-v33/"
           cp android/java/res/drawable-television-v33/ic_launcher.xml "$res/drawable-television-v33/"
           cp android/java/res/values-television/brave_strings.xml "$res/values-television/"
           "$aapt2" compile --dir "$res" -o "$RUNNER_TEMP/brave-tv-resources.zip"

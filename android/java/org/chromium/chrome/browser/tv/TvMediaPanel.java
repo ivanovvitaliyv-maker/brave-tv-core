@@ -5,6 +5,10 @@
 
 package org.chromium.chrome.browser.tv;
 
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.SystemClock;
+
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 
@@ -20,6 +24,8 @@ import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.media_session.mojom.MediaSession.SuspendType;
 import org.chromium.media_session.mojom.MediaSessionAction;
+import org.chromium.services.media_session.MediaMetadata;
+import org.chromium.services.media_session.MediaPosition;
 
 import java.util.Set;
 
@@ -32,11 +38,17 @@ final class TvMediaPanel {
     private final @Nullable MediaSessionObserver mObserver;
     private final TvBrowserPanel mPanel;
     private final Runnable mOnClose;
+    private final TvPresentation.Description mTrackInfo;
+    private final TvPresentation.Description mPositionInfo;
     private final TvPresentation.Action mPlayPause;
     private final TvPresentation.Action mBackward;
     private final TvPresentation.Action mForward;
+    private final TvPresentation.Action mSeekSettings;
     private final TvPresentation.Action mControls;
+    private final SharedPreferences mPreferences;
+    private int mSeekSeconds;
     private @Nullable AlertDialog mDialog;
+    private @Nullable AlertDialog mSeekDialog;
     private Set<Integer> mActions = Set.of();
     private boolean mControllable;
     private boolean mSuspended;
@@ -70,6 +82,9 @@ final class TvMediaPanel {
         mTab = tab;
         mWebContents = contents;
         mOnClose = onClose;
+        mPreferences = activity.getSharedPreferences("brave_tv_media", Context.MODE_PRIVATE);
+        mSeekSeconds = TvMediaSeekSettings.normalize(
+                mPreferences.getInt("seek_interval_seconds", TvMediaSeekSettings.DEFAULT_SECONDS));
         mSession = MediaSession.fromWebContents(contents);
         mControllable = mSession != null && mSession.isControllable();
         mPanel =
@@ -78,9 +93,14 @@ final class TvMediaPanel {
                         activity.getString(R.string.brave_tv_playback),
                         activity.getString(R.string.brave_tv_playback_description),
                         R.string.brave_tv_play);
+        mTrackInfo = mPanel.addDescription("Web media", true);
+        mPositionInfo = mPanel.addDescription("Position unavailable", false);
         mPlayPause = mPanel.addAction(R.string.brave_tv_play, mControllable, this::togglePlayback);
-        mBackward = mPanel.addAction(R.string.brave_tv_seek_backward, false, () -> seek(-10000));
-        mForward = mPanel.addAction(R.string.brave_tv_seek_forward, false, () -> seek(10000));
+        mBackward = mPanel.addAction(R.string.brave_tv_seek_backward, false, () -> seek(-TvMediaSeekSettings.toMillis(mSeekSeconds)));
+        mForward = mPanel.addAction(R.string.brave_tv_seek_forward, false, () -> seek(TvMediaSeekSettings.toMillis(mSeekSeconds)));
+        mSeekSettings = mPanel.addItem(
+                TvMediaSeekSettings.label(mSeekSeconds), 0, this::showSeekIntervalDialog);
+        updateSeekLabels();
         mControls = mPanel.addAction(R.string.brave_tv_controls, true, onClose);
         // Registration immediately replays cached state, so build the buttons first.
         mObserver =
@@ -93,6 +113,31 @@ final class TvMediaPanel {
                                 mControllable = controllable;
                                 mSuspended = suspended;
                                 updateButtons();
+                            }
+
+                            @Override
+                            public void mediaSessionMetadataChanged(@Nullable MediaMetadata metadata) {
+                                if (!isUsable()) return;
+                                mTrackInfo.setText(
+                                        TvMediaStatus.formatMetadata(
+                                                metadata == null ? null : metadata.getTitle(),
+                                                metadata == null ? null : metadata.getArtist(),
+                                                metadata == null ? null : metadata.getAlbum(),
+                                                metadata == null ? null : metadata.getSourceTitle()));
+                            }
+
+                            @Override
+                            public void mediaSessionPositionChanged(@Nullable MediaPosition position) {
+                                if (!isUsable()) return;
+                                mPositionInfo.setText(
+                                        position == null
+                                                ? "Position unavailable"
+                                                : TvMediaStatus.formatPosition(
+                                                        position.getDuration(),
+                                                        position.getPosition(),
+                                                        position.getPlaybackRate(),
+                                                        position.getLastUpdatedTime(),
+                                                        SystemClock.elapsedRealtime()));
                             }
 
                             @Override
@@ -129,7 +174,41 @@ final class TvMediaPanel {
         if (mObserver != null) mObserver.stopObserving();
         mTab.removeObserver(mTabObserver);
         if (mDialog != null) mDialog.dismiss();
+        if (mSeekDialog != null) mSeekDialog.dismiss();
         mDialog = null;
+        mSeekDialog = null;
+    }
+
+    private void updateSeekLabels() {
+        mBackward.setLabel("Back " + mSeekSeconds + "s");
+        mForward.setLabel("Forward " + mSeekSeconds + "s");
+        mSeekSettings.setLabel(TvMediaSeekSettings.label(mSeekSeconds));
+    }
+
+    private void showSeekIntervalDialog() {
+        if (!isUsable()) return;
+        TvBrowserPanel choices =
+                new TvBrowserPanel(
+                        mActivity, "Seek interval", "Choose a skip length", 0);
+        for (int seconds : new int[] {10, 30, 60}) {
+            String label = seconds + " seconds" + (seconds == mSeekSeconds ? " · Selected" : "");
+            choices.addItem(
+                    label,
+                    seconds,
+                    () -> {
+                        mSeekSeconds = seconds;
+                        mPreferences.edit().putInt("seek_interval_seconds", mSeekSeconds).apply();
+                        updateSeekLabels();
+                        if (mSeekDialog != null) mSeekDialog.dismiss();
+                        mSeekDialog = null;
+                    });
+        }
+        mSeekDialog =
+                choices.show(
+                        () -> {
+                            if (mSeekDialog != null) mSeekDialog.dismiss();
+                            mSeekDialog = null;
+                        });
     }
 
     private boolean canSeek(int action) {
