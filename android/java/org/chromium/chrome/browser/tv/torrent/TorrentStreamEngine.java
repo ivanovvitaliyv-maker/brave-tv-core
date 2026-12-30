@@ -57,6 +57,9 @@ public final class TorrentStreamEngine implements AutoCloseable {
     private static final Pattern RANGE_PATTERN = Pattern.compile("bytes=(\\d+)-(\\d*)");
     private static final long PIECE_WAIT_TIMEOUT_MS = 180_000;
     private static final int BUFFER_SIZE = 64 * 1024;
+    private static final int MAX_REQUEST_LINE_LENGTH = 2048;
+    private static final int MAX_HEADER_LINE_LENGTH = 4096;
+    private static final int MAX_HEADER_COUNT = 64;
 
     public interface NetworkGuard {
         boolean isVpnConnectedAndProtectingProcess();
@@ -86,7 +89,7 @@ public final class TorrentStreamEngine implements AutoCloseable {
     private final NetworkGuard mNetworkGuard;
     private final Handler mMain = new Handler(Looper.getMainLooper());
     private final ExecutorService mEngineExecutor = Executors.newSingleThreadExecutor();
-    private final ExecutorService mClientExecutor = Executors.newCachedThreadPool();
+    private final ExecutorService mClientExecutor = Executors.newFixedThreadPool(4);
     private final ScheduledExecutorService mStatusExecutor =
             Executors.newSingleThreadScheduledExecutor();
 
@@ -285,8 +288,13 @@ public final class TorrentStreamEngine implements AutoCloseable {
                         new BufferedReader(
                                 new InputStreamReader(client.getInputStream(), StandardCharsets.ISO_8859_1));
                 OutputStream output = client.getOutputStream()) {
+            client.setSoTimeout(10_000);
             String requestLine = reader.readLine();
             if (requestLine == null) return;
+            if (requestLine.length() > MAX_REQUEST_LINE_LENGTH) {
+                writeResponse(output, 414, "URI Too Long", "text/plain", 0, null);
+                return;
+            }
             String[] request = requestLine.split(" ");
             if (request.length < 2 || !mStreamPath.equals(request[1])) {
                 writeResponse(output, 404, "Not Found", "text/plain", 0, null);
@@ -299,7 +307,12 @@ public final class TorrentStreamEngine implements AutoCloseable {
 
             String rangeHeader = null;
             String header;
+            int headerCount = 0;
             while ((header = reader.readLine()) != null && !header.isEmpty()) {
+                if (header.length() > MAX_HEADER_LINE_LENGTH || ++headerCount > MAX_HEADER_COUNT) {
+                    writeResponse(output, 431, "Request Header Fields Too Large", "text/plain", 0, null);
+                    return;
+                }
                 int colon = header.indexOf(':');
                 if (colon > 0 && "range".equalsIgnoreCase(header.substring(0, colon).trim())) {
                     rangeHeader = header.substring(colon + 1).trim();
