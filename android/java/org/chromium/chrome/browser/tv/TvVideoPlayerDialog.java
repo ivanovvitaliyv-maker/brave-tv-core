@@ -46,7 +46,6 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener;
 import org.chromium.chrome.browser.app.BraveActivity;
 
 import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
