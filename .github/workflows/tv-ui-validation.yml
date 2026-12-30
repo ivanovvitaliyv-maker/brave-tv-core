@@ -14,6 +14,9 @@ on:
       - "android/java/res/drawable-television-v26/**"
       - "android/java/brave-res/drawable/brave_tv_*.xml"
       - "android/java/org/chromium/chrome/browser/tv/presentation/TvPresentation.kt"
+      - "android/java/org/chromium/chrome/browser/tv/TvRemoteInput.java"
+      - "android/javatests/org/chromium/chrome/browser/tv/TvPresentationTest.java"
+      - "tools/tv-tests/**"
       - ".github/workflows/tv-ui-validation.yml"
 
 permissions:
@@ -33,7 +36,27 @@ jobs:
             android/java/res/drawable-television-v26
             android/java/brave-res/drawable
             android/java/org/chromium/chrome/browser/tv/presentation/TvPresentation.kt
+            android/java/org/chromium/chrome/browser/tv/TvRemoteInput.java
+            android/javatests/org/chromium/chrome/browser/tv/TvPresentationTest.java
+            tools/tv-tests
           sparse-checkout-cone-mode: false
+
+      - name: Set up Java for host-side remote policy tests
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Run production TV remote input policy tests on the host JVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          classes="$RUNNER_TEMP/tv-remote-classes"
+          mkdir -p "$classes"
+          javac -Xlint:all -Werror -d "$classes" \\
+            android/java/org/chromium/chrome/browser/tv/TvRemoteInput.java \\
+            tools/tv-tests/TvRemoteInputContractTest.java
+          java -ea -cp "$classes" TvRemoteInputContractTest
 
       - name: Validate Android XML and TV branding contracts
         shell: bash
@@ -80,7 +103,23 @@ jobs:
                         "Color(0xFF171F29)", "Color(0xFF9FE8C3)"):
               assert token in presentation, f"Missing design token: {token}"
           assert "AmbientBackdrop(context, state.wallpaper)" not in presentation
-          print("TV Material 3 source and launcher resources validated.")
+
+          remote = (root / "org/chromium/chrome/browser/tv/TvRemoteInput.java").read_text()
+          remote_test = pathlib.Path("tools/tv-tests/TvRemoteInputContractTest.java").read_text()
+          presentation_test = pathlib.Path(
+              "android/javatests/org/chromium/chrome/browser/tv/TvPresentationTest.java"
+          ).read_text()
+          for token in ("EDGE_HOLD_MS = 450", "SELECT_HOLD_MS = 650",
+                        "mTarget.navigate(key)", "mTarget.selectElement()",
+                        "mTarget.click(mX, mY)", "mTarget.scroll(mX, mY, 0, dy)"):
+              assert token in remote, f"Missing remote input contract: {token}"
+          for token in ("elementsModeUsesDpadAndSelect", "pointerModeClampsAndClicks",
+                        "longSelectTogglesWithoutClicking", "edgeScrollWaitsForGracePeriod",
+                        "interruptedDirectionRequiresFreshDown", "backReturnsToNativeControls"):
+              assert token in remote_test, f"Missing executable remote regression: {token}"
+          assert '"Brave TV"' in presentation_test
+          assert '"Rhenium"' not in presentation_test
+          print("TV Material 3, branding and remote-navigation contracts validated.")
           PY
 
       - name: Compile the TV vector resources with Android aapt2
