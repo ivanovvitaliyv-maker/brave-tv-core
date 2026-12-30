@@ -1,61 +1,38 @@
-# Adaptive VPN playback design
+# Playback-scoped VPN behavior
 
-## Required playback behavior
+## Agreed product behavior
 
-This feature is a one-way, playback-first controller. It must not pause ExoPlayer, display a VPN dialog, or expose a VPN state transition in the player UI.
+Use the user's existing **Proton VPN Free** installation for ordinary website browsing. Do not use paid Proton P2P servers, paid plans, or a replacement VPN provider.
 
-1. The user selects a video and the existing Media3 torrent path starts buffering.
-2. Only after Media3 reports actual playback has started, sample the current VPN state.
-3. If Brave TV's managed WireGuard tunnel is active, request tunnel shutdown while playback and the libtorrent session continue.
-4. Sample the torrent engine's measured download rate once per second.
-5. If three consecutive samples are below **50,000 bytes/second (50 KB/s)**, request WireGuard startup.
-6. Keep the VPN enabled for the remainder of that playback session. Do not automatically switch it off again after throughput recovers.
-7. Keep the same libtorrent session, torrent handle, Media3 source and playback position. Libtorrent should reconnect peers over the newly selected route; do not create a second torrent session.
+For a torrent video:
+1. The user selects a video.
+2. As soon as the torrent video starts buffering, Brave TV requests VPN disconnection in the background.
+3. Keep VPN disconnected throughout buffering, playback, and the associated torrent download. There is no 50 KB/s threshold and no VPN reconnection during playback, even if throughput becomes poor.
+4. Keep the existing torrent engine/session, torrent handle, Media3 source and playback position. Do not pause playback, display a VPN dialog, or reset the stream because of the VPN transition.
+5. When the video playback and its associated torrent download session have both fully ended, restore the VPN state that existed before buffering began.
 
-The three-sample confirmation filters transient one-second dips. The threshold is decimal KB/s, not KiB/s.
+The policy is session-scoped. It must not disconnect a VPN that was already off, and it must not enable a VPN that was off before the video session.
 
-## Current implementation status
+## Critical Android / Proton limitation
 
-- AdaptiveVpnPolicy implements the one-way state transitions without Android dependencies.
-- AdaptiveVpnPolicyTest covers startup gating, VPN-off request, low-speed streak reset, the 50 KB/s trigger, one-shot connection request and session stop.
-- The CI workflow compiles and runs the policy test.
-- The policy is not yet wired to TvVideoPlayerDialog, JlibtorrentTorrentEngine, or a production WireGuard controller.
-- The existing Proton-app handoff in the parent branch is legacy behavior and must be removed when the managed controller is integrated.
+A normal Android application cannot silently turn another app's VPN connection on or off through public Android APIs. Android permits a VPN app to manage its own VpnService; Brave TV cannot invoke Proton's private internals or silently control the Proton app. The Android VPN consent flow is system-controlled.
 
-## VPN engine integration
+Therefore, the policy class and tests only describe desired transitions. They do not prove Proton can be toggled automatically. Before claiming this behavior is implemented, investigate a Proton-supported public integration/API. If none exists, the product must either:
+- require a one-time user action to disconnect/reconnect Proton around a video session, or
+- use a Brave TV-managed VPN profile, which is not the selected Proton Free arrangement.
 
-The source tree already declares the WireGuard Android tunnel AAR (com_wireguard_android_java) in Chromium's Android dependencies. The intended provider-neutral adapter uses WireGuard's supported GoBackend and Android VpnService; it must not automate or inspect another VPN app's private APIs.
+Do not use Accessibility-based UI automation, private Proton APIs, root-only commands, or device-owner assumptions to bypass Android's security model.
 
-A one-time setup is unavoidable:
-- The user must supply a valid WireGuard .conf profile from a provider that permits P2P traffic.
-- Android requires the system VPN authorization prompt the first time Brave TV takes ownership of the VPN slot.
-- The profile contains private key material and must be stored encrypted with an Android Keystore-backed key. Never log the profile, keys, endpoint credentials, or raw configuration.
+## Proton Free and torrent traffic
 
-Once provisioned and authorized, the controller can bring its own tunnel up/down in the background without per-playback confirmation.
+Proton Free does not provide the paid P2P server feature. This design deliberately keeps Proton disconnected during torrent activity, so torrent peers use the ordinary network route. Do not reconnect Proton during playback or attempt to route torrent traffic through Proton Free.
 
-## Provider compatibility is a release gate
+## Implementation and verification requirements
 
-A free plan is not automatically suitable for this architecture:
-- Proton VPN Free allows manual WireGuard configuration, but Proton documents P2P servers as a paid feature. A Proton Free profile must not be presented as a verified torrent VPN.
-- PrivadoVPN Free allows P2P according to independent testing and offers WireGuard in its app, but its own support says manual WireGuard configuration generation is Premium-only. The free app cannot be silently controlled by Brave TV through public Android APIs.
-- hide.me Free supports WireGuard through its own app, but static WireGuard configuration is Premium-only.
-
-Therefore, the controller can support provider-neutral WireGuard profiles, but the project must not claim a fully free, provider-compatible automated VPN until a provider confirms both P2P permission and a supported profile/API path. Do not scrape provider apps, reuse private APIs, or ship public/shared VPN credentials.
-
-## Network and playback correctness
-
-- VPN route changes can invalidate existing peer sockets. Keep the libtorrent session alive and verify automatic peer reconnection; do not pause the engine just because the default network changes.
-- The torrent engine must no longer require a VPN-active guard for every read, because the required direct-network phase intentionally runs with VPN off. The managed controller owns the switch decision.
-- Record download rate from libtorrent status, not from Media3's buffer growth alone. Media3 buffer health can be used as a secondary diagnostic, but the specified trigger is torrent download throughput.
-- If the VPN startup fails, do not stop or pause the video solely to show a warning. Keep playback behavior intact and record a non-sensitive diagnostic. Do not falsely report that traffic is protected.
-- The VPN controller must expose actual tunnel state and transition failures to the policy so it cannot assume a requested transition succeeded.
-- Validate IPv4 and IPv6 routes, DNS routing, app process routing, reconnect behavior, and leak behavior on a real Android TV device.
-- No VPN switch may call ExoPlayer pause/stop, recreate the Media3 source, or reset the playback position.
-
-## Verification still required
-
-1. Unit-test the policy and controller state machine, including slow startup, transient dips, tunnel startup failure and repeated network changes.
-2. Run Android SDK 36 compilation and full Chromium GN/Ninja APK build.
-3. On Android TV, measure peer reconnect time and confirm playback remains active through both tunnel transitions.
-4. Capture packet routes before, during and after both transitions; verify the VPN is actually carrying torrent traffic when enabled.
-5. Confirm the selected provider's free/paid plan terms allow the intended P2P use and that its WireGuard profile remains valid for automated reconnection.
+- Trigger the disconnect request at the first buffering event, not at the first rendered frame.
+- Keep the VPN-off hold until both player playback and torrent download are finished/cancelled.
+- Handle user stopping playback, errors, activity recreation, process death, and app restart without losing the previous VPN state.
+- Measure torrent speed for diagnostics only; it must not trigger VPN reconnection.
+- Never call ExoPlayer pause/stop or recreate the Media3 source because of a VPN transition.
+- Add a provider adapter only if Proton documents a supported control interface.
+- Test on a real Android TV device. Confirm Proton state, peer route, playback continuity, and restoration behavior.
