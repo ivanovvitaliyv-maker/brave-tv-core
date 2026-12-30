@@ -18,7 +18,7 @@ on:
       - "DEPS"
       - "torrent-engine/**"
       - "android/java/org/chromium/chrome/browser/tv/TvStreamServer.java"
-      - "android/java/org/chromium/chrome/browser/tv/TvTorrentFlow.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvTorrentFlow.java"\n      - "android/java/org/chromium/chrome/browser/externalnav/BraveExternalNavigationHandler.java"
       - "android/java/org/chromium/chrome/browser/tv/TvVideoPlayerDialog.java"
       - "tools/tv-tests/TvTorrentStreamSourceContractTest.java"
       - "tools/tv-tests/validate_media3_torrent_backend.py"
