@@ -6,7 +6,6 @@
 package org.chromium.chrome.browser.tv.torrent;
 
 import android.app.Activity;
-import androidx.annotation.Nullable;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
