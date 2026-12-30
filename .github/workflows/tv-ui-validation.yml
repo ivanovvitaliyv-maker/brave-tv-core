@@ -20,7 +20,9 @@ on:
       - "android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java"
       - "android/java/org/chromium/chrome/browser/tv/TvMediaPanel.java"
       - "android/java/org/chromium/chrome/browser/tv/TvMediaStatus.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvMediaSeekSettings.java"
       - "tools/tv-tests/TvMediaStatusContractTest.java"
+      - "tools/tv-tests/TvMediaSeekSettingsContractTest.java"
       - "tools/tv-tests/TvMagnetUriContractTest.java"
       - "android/javatests/org/chromium/chrome/browser/tv/TvPresentationTest.java"
       - "tools/tv-tests/**"
@@ -48,6 +50,7 @@ jobs:
             android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java
             android/java/org/chromium/chrome/browser/tv/TvMediaPanel.java
             android/java/org/chromium/chrome/browser/tv/TvMediaStatus.java
+            android/java/org/chromium/chrome/browser/tv/TvMediaSeekSettings.java
             android/javatests/org/chromium/chrome/browser/tv/TvPresentationTest.java
             tools/tv-tests
           sparse-checkout-cone-mode: false
@@ -90,6 +93,17 @@ jobs:
             android/java/org/chromium/chrome/browser/tv/TvMediaStatus.java \
             tools/tv-tests/TvMediaStatusContractTest.java
           java -ea -cp "$classes" TvMediaStatusContractTest
+
+      - name: Run selectable seek interval contract tests on the host JVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          classes="$RUNNER_TEMP/tv-seek-classes"
+          mkdir -p "$classes"
+          javac -Xlint:all -Werror -d "$classes" \
+            android/java/org/chromium/chrome/browser/tv/TvMediaSeekSettings.java \
+            tools/tv-tests/TvMediaSeekSettingsContractTest.java
+          java -ea -cp "$classes" TvMediaSeekSettingsContractTest
 
       - name: Validate Android XML and TV branding contracts
         shell: bash
