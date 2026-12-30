@@ -11,10 +11,13 @@ android {
         }
     }
     sourceSets.getByName("main").java.apply {
-        srcDir("../../../android/java/org/chromium/chrome/browser/tv/torrent")
-        srcDir("../../../android/java/org/chromium/chrome/browser/tv")
+        // Compile the actual production torrent classes, plus a tiny compile-only contract shim.
+        // Paths are relative to this module directory (torrent-engine/torrent-engine).
+        setSrcDirs(listOf(
+            "../../android/java/org/chromium/chrome/browser/tv/torrent",
+            "src/main/java"
+        ))
         include("**/*.java")
-        include("TvStreamServer.java")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
