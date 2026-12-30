@@ -5,8 +5,6 @@
 
 package org.chromium.chrome.browser.tv;
 
-import androidx.media3.common.C;
-
 /** Time-based buffering thresholds shared by the TV player and torrent stream adapter. */
 public final class TvStreamBufferPolicy {
     public static final long INITIAL_START_BUFFER_MS = 150_000L;
@@ -21,7 +19,7 @@ public final class TvStreamBufferPolicy {
     private TvStreamBufferPolicy() {}
 
     public static boolean shouldStartPlayback(long bufferedAheadMs) {
-        return shouldStartPlayback(bufferedAheadMs, C.TIME_UNSET);
+        return shouldStartPlayback(bufferedAheadMs, 0L);
     }
 
     /** Short movies may start once their entire remaining duration is buffered. */
