@@ -96,3 +96,21 @@ claimed end-to-end. Full Chromium/Android build, APK and physical-device validat
 - No spinner text or extra buffering chrome appears.
 - No artwork, metadata, or title is fetched remotely without an explicit user action.
 - Player controls remain minimal, remote navigable, and consistent with Material 3.
+
+
+## Movie-time streaming buffer policy
+
+- A selected movie begins in preparation/buffering mode; playback is not released until at least
+  2 minutes 30 seconds of playable media time is buffered ahead of the playhead.
+- After playback starts, Media3 continues filling toward a five-minute forward buffer. The
+  configured 4:30–5:30 window allows normal segment and network variation.
+- If playable media ahead drops below two minutes, show a small animated hourglass at the
+  bottom-right of the player. Keep it visible until at least four minutes are buffered again;
+  the 2:00/4:00 hysteresis prevents visual flicker.
+- Buffer calculations use the player's buffered media timestamp minus its current playback
+  position, never the number of downloaded bytes. Unknown/negative buffer positions are treated
+  as zero.
+- The torrent playback entry point accepts a torrent engine's verified random-access
+  TvStreamServer.StreamSource, owns the loopback server for the player lifetime, and feeds the
+  resulting URL into the same in-app Media3 player. The engine adapter must return only verified
+  pieces from readAt() and support concurrent range reads.
