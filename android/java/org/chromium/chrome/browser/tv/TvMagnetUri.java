@@ -63,15 +63,18 @@ public final class TvMagnetUri {
         } catch (java.net.URISyntaxException exception) {
             return null;
         }
-        if (!"magnet".equalsIgnoreCase(uri.getScheme()) || uri.getRawQuery() == null) {
-            return null;
-        }
+        if (!"magnet".equalsIgnoreCase(uri.getScheme())) return null;
+        // Magnet URIs are opaque URIs in java.net.URI; their query-like parameters live in
+        // the scheme-specific part rather than URI.getRawQuery().
+        String schemeSpecificPart = uri.getRawSchemeSpecificPart();
+        if (schemeSpecificPart == null || !schemeSpecificPart.startsWith("?")) return null;
+        String rawQuery = schemeSpecificPart.substring(1);
 
         String infoHash = null;
         String displayName = "";
         boolean foundBtih = false;
         try {
-            for (String pair : uri.getRawQuery().split("&", -1)) {
+            for (String pair : rawQuery.split("&", -1)) {
                 if (pair.isEmpty()) continue;
                 int separator = pair.indexOf('=');
                 String rawKey = separator < 0 ? pair : pair.substring(0, separator);
