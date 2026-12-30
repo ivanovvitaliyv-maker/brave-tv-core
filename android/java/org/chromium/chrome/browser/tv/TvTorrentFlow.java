@@ -1,0 +1,185 @@
+// Copyright (c) 2026 brave-tv contributors.
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this file,
+// You can obtain one at https://mozilla.org/MPL/2.0/.
+
+package org.chromium.chrome.browser.tv;
+
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
+
+import org.chromium.chrome.browser.app.BraveActivity;
+import org.chromium.chrome.browser.tv.torrent.JlibtorrentTorrentEngine;
+import org.chromium.chrome.browser.tv.torrent.TvTorrentStreamSource;
+
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Consent, metadata selection and hand-off for the native Media3 torrent player.
+ *
+ * <p>The caller supplies the product's VPN process-protection guard. There is deliberately no
+ * Proton SDK or authentication implementation in this public Brave source tree.
+ */
+public final class TvTorrentFlow implements AutoCloseable {
+    private final BraveActivity mActivity;
+    private final JlibtorrentTorrentEngine.NetworkGuard mNetworkGuard;
+    private final String mMagnetUri;
+    private @Nullable JlibtorrentTorrentEngine mEngine;
+    private @Nullable AlertDialog mDialog;
+    private @Nullable JlibtorrentTorrentEngine.VideoFile mSelected;
+    private boolean mClosed;
+    private boolean mTransferredToPlayer;
+
+    private TvTorrentFlow(
+            BraveActivity activity,
+            String magnetUri,
+            JlibtorrentTorrentEngine.NetworkGuard networkGuard) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()
+                || networkGuard == null || magnetUri == null) {
+            throw new IllegalArgumentException("A live activity, magnet URI and VPN guard are required");
+        }
+        mActivity = activity;
+        mMagnetUri = magnetUri;
+        mNetworkGuard = networkGuard;
+    }
+
+    /** Starts the flow; P2P upload consent is requested before creating a torrent session. */
+    public static TvTorrentFlow open(
+            BraveActivity activity,
+            String magnetUri,
+            JlibtorrentTorrentEngine.NetworkGuard networkGuard) {
+        TvTorrentFlow flow = new TvTorrentFlow(activity, magnetUri, networkGuard);
+        flow.requestP2pConsent();
+        return flow;
+    }
+
+    private void requestP2pConsent() {
+        showDialog(
+                new AlertDialog.Builder(mActivity)
+                        .setTitle("Torrent sharing")
+                        .setMessage(
+                                "Torrent playback uses peer-to-peer networking. Other peers may "
+                                        + "receive pieces from this device while it downloads. "
+                                        + "Continue only while VPN protection is active.")
+                        .setPositiveButton("Agree and continue", (dialog, which) -> startEngine())
+                        .setNegativeButton("Cancel", (dialog, which) -> close())
+                        .create());
+    }
+
+    private void startEngine() {
+        if (mClosed) return;
+        mEngine = new JlibtorrentTorrentEngine(
+                mActivity, mNetworkGuard, new JlibtorrentTorrentEngine.Listener() {
+                    @Override
+                    public void onMetadata(List<JlibtorrentTorrentEngine.VideoFile> files) {
+                        showFilePicker(files);
+                    }
+
+                    @Override
+                    public void onReady(TvTorrentStreamSource source) {
+                        if (mClosed || mActivity.isFinishing() || mActivity.isDestroyed()) {
+                            source.close();
+                            return;
+                        }
+                        JlibtorrentTorrentEngine.VideoFile selected = mSelected;
+                        if (selected == null) {
+                            source.close();
+                            showError("Select a video file before playback can start.");
+                            return;
+                        }
+                        mTransferredToPlayer = true;
+                        mDialog = null;
+                        TvVideoPlayerDialog.showTorrent(
+                                mActivity, source, selected.name, null, selected.name);
+                    }
+
+                    @Override
+                    public void onStatus(JlibtorrentTorrentEngine.Status status) {
+                        // Status is intentionally kept in the engine API for the TV transfer UI.
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        showError(message);
+                    }
+                });
+        mEngine.start(mMagnetUri, true);
+    }
+
+    private void showFilePicker(List<JlibtorrentTorrentEngine.VideoFile> files) {
+        if (mClosed || files == null || files.isEmpty()) {
+            close();
+            return;
+        }
+        CharSequence[] labels = new CharSequence[files.size()];
+        for (int i = 0; i < files.size(); i++) {
+            JlibtorrentTorrentEngine.VideoFile file = files.get(i);
+            labels[i] = file.name + "  •  " + formatSize(file.sizeBytes);
+        }
+        AlertDialog picker = new AlertDialog.Builder(mActivity)
+                .setTitle("Choose a video")
+                .setItems(labels, (dialog, which) -> {
+                    if (mClosed || which < 0 || which >= files.size()) return;
+                    mSelected = files.get(which);
+                    if (mEngine != null) mEngine.selectVideoFile(mSelected.index);
+                })
+                .setOnCancelListener(dialog -> close())
+                .create();
+        showDialog(picker);
+    }
+
+    private void showError(String message) {
+        if (mClosed || mActivity.isFinishing() || mActivity.isDestroyed()) return;
+        boolean canResume = mTransferredToPlayer && mEngine != null;
+        AlertDialog.Builder builder = new AlertDialog.Builder(mActivity)
+                .setTitle("Torrent")
+                .setMessage(message);
+        if (canResume) {
+            builder.setPositiveButton("Retry after VPN reconnect", (dialog, which) -> {
+                if (mEngine != null) mEngine.resume();
+            });
+            builder.setNegativeButton("Stop", (dialog, which) -> close());
+        } else {
+            builder.setPositiveButton("OK", (dialog, which) -> close());
+        }
+        showDialog(builder.create());
+    }
+
+    private void showDialog(AlertDialog dialog) {
+        if (mClosed || mActivity.isFinishing() || mActivity.isDestroyed()) {
+            dialog.dismiss();
+            return;
+        }
+        if (mDialog != null) mDialog.dismiss();
+        mDialog = dialog;
+        dialog.setCanceledOnTouchOutside(false);
+        dialog.show();
+    }
+
+    private static String formatSize(long bytes) {
+        if (bytes < 1024) return bytes + " B";
+        double value = bytes;
+        String[] units = {"KB", "MB", "GB", "TB"};
+        int unit = -1;
+        do {
+            value /= 1024.0;
+            unit++;
+        } while (value >= 1024.0 && unit < units.length - 1);
+        return String.format(Locale.ROOT, "%.1f %s", value, units[unit]);
+    }
+
+    @Override
+    public void close() {
+        if (mClosed) return;
+        mClosed = true;
+        if (mDialog != null) {
+            mDialog.dismiss();
+            mDialog = null;
+        }
+        if (!mTransferredToPlayer && mEngine != null) {
+            mEngine.close();
+            mEngine = null;
+        }
+    }
+}
