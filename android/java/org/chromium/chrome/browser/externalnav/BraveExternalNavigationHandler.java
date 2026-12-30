@@ -43,10 +43,11 @@ public class BraveExternalNavigationHandler extends ExternalNavigationHandler {
                         instanceof BraveActivity activity
                 && activity.isTelevision()) {
             // A TV magnet link is handled in-app; never hand it to an unrelated torrent player.
-            if (TvMagnetUri.parse(originalUrl) == null) {
+            TvMagnetUri magnet = TvMagnetUri.parse(originalUrl);
+            if (magnet == null) {
                 return OverrideUrlLoadingResult.forExternalIntent();
             }
-            TvTorrentFlow.open(activity, originalUrl);
+            TvTorrentFlow.open(activity, magnet.toCanonicalMagnetUri());
             return OverrideUrlLoadingResult.forExternalIntent();
         }
         if (originalUrl.equalsIgnoreCase("chrome://adblock/")) {
