@@ -15,6 +15,7 @@ source = read("android/java/org/chromium/chrome/browser/tv/torrent/TvTorrentStre
 flow = read("android/java/org/chromium/chrome/browser/tv/TvTorrentFlow.java")
 proton = read("android/java/org/chromium/chrome/browser/tv/torrent/ProtonVpnAppIntegration.java")
 manifest = read("android/java/AndroidManifest.xml")
+external_nav = read("android/java/org/chromium/chrome/browser/externalnav/BraveExternalNavigationHandler.java")
 player = read("android/java/org/chromium/chrome/browser/tv/TvVideoPlayerDialog.java")
 data_source = read("android/java/org/chromium/chrome/browser/tv/TvTorrentDataSource.java")
 
@@ -43,10 +44,13 @@ checks = {
     "VPN guard checks the process default network": "getActiveNetwork()" in proton and "TRANSPORT_VPN" in proton,
     "VPN guard fails closed until user confirms Proton": "mUserConfirmedProtonConnection" in proton and "return false;" in proton,
     "Proton flow requires explicit provider confirmation": "Proton is connected" in flow and "confirmProtonConnection()" in flow,
+    "VPN network replacement offers Proton reconfirmation": "Reconnect Proton VPN" in flow and "mEngine.resume()" in flow,
     "Proton flow provides app and system settings handoff": "openProtonVpn(mActivity)" in flow and "openAndroidVpnSettings(mActivity)" in flow,
     "Proton confirmation is bound to the exact VPN network": "mConfirmedVpnNetwork" in proton and "confirmed.equals(active)" in proton,
     "magnet address input enters native torrent flow": 'text.regionMatches(true, 0, "magnet:"' in read("android/java/org/chromium/chrome/browser/tv/TvBrowserControls.java") and "TvTorrentFlow.open(mActivity, magnet.toCanonicalMagnetUri())" in read("android/java/org/chromium/chrome/browser/tv/TvBrowserControls.java"),
     "torrent engine receives only canonical validated magnet fields": "toCanonicalMagnetUri()" in read("android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java") and "Unknown query parameters" in read("android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java"),
+    "clicked TV magnet links enter the native Proton flow": "TvTorrentFlow.open(activity, magnet.toCanonicalMagnetUri())" in external_nav and "params.hasUserGesture()" in external_nav and "params.isIncognito()" in external_nav,
+    "isolated Gradle target compiles production torrent sources": "../../android/java/org/chromium/chrome/browser/tv/torrent" in read("torrent-engine/torrent-engine/build.gradle.kts") and "src/main/java" in read("torrent-engine/torrent-engine/build.gradle.kts"),
     "manifest declares Proton package visibility": 'android:name="ch.protonvpn.android"' in manifest,
     "no privileged secure-settings or device-owner bypass": "READ_SECURE_SETTINGS" not in proton and "DevicePolicyManager" not in proton,
     "DataSource maps Media3 positions to random access": "mSource.readAt(mPosition" in data_source,
