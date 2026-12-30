@@ -44,6 +44,7 @@ checks = {
     "VPN guard checks and pins the process default VPN network": "getActiveNetwork()" in proton and "TRANSPORT_VPN" in proton and "mConfirmedVpnNetwork" in proton and "confirmedVpn.equals(activeVpn)" in proton,
     "VPN guard fails closed until user confirms Proton": "mUserConfirmedProtonConnection" in proton and "return false;" in proton,
     "Proton flow requires explicit provider confirmation": "Proton is connected" in flow and "confirmProtonConnection()" in flow,
+    "VPN network replacement offers Proton reconfirmation": "Reconnect Proton VPN" in flow and "mEngine.resume()" in flow,
     "Proton flow provides app and system settings handoff": "openProtonVpn(mActivity)" in flow and "openAndroidVpnSettings(mActivity)" in flow,
     "TV magnet links enter the Proton-protected torrent flow": "TvTorrentFlow.open(activity, magnet.toCanonicalMagnetUri())" in external_nav and "TvMagnetUri.parse(originalUrl)" in external_nav and "params.hasUserGesture()" in external_nav and "params.isIncognito()" in external_nav,
     "TV address bar magnet input opens native torrent flow": 'text.regionMatches(true, 0, "magnet:"' in read("android/java/org/chromium/chrome/browser/tv/TvBrowserControls.java") and "TvTorrentFlow.open(mActivity, magnet.toCanonicalMagnetUri())" in read("android/java/org/chromium/chrome/browser/tv/TvBrowserControls.java"),
