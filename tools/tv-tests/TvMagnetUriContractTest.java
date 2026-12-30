@@ -20,7 +20,7 @@ public final class TvMagnetUriContractTest {
         rejectsMalformedEscapesAndControlCharacters();
         rejectsFragments();
         boundsInputAndDisplayName();
-        System.out.println("7 magnet URI contract tests passed.");
+        System.out.println("8 magnet URI contract tests passed.");
     }
 
     private static void parsesHexHashAndEncodedName() {
