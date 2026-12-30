@@ -364,6 +364,7 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
                                 mHandler.removeCallbacks(mShowSpinner);
                                 if (mVideo.getAlpha() > 0f) mSpinner.setVisibility(View.GONE);
                             } else if (state == Player.STATE_ENDED) {
+                                mBufferIndicator.setVisibility(View.GONE);
                                 showControls();
                                 mPlayPause.setText("Replay");
                             }
