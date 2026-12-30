@@ -15,10 +15,10 @@ public final class TvMediaStatus {
 
     /** Formats untrusted page-provided metadata as a bounded, single-line label. */
     public static String formatMetadata(
-            String title, String artist, String album, String sourceTitle) {
+            String title, String artist, String album, String sourceTitle, String fallbackTitle) {
         String safeTitle = clean(title);
         if (safeTitle.isEmpty()) safeTitle = clean(sourceTitle);
-        if (safeTitle.isEmpty()) safeTitle = "Web media";
+        if (safeTitle.isEmpty()) safeTitle = clean(fallbackTitle);
 
         StringBuilder result = new StringBuilder(safeTitle);
         String safeArtist = clean(artist);
@@ -33,7 +33,12 @@ public final class TvMediaStatus {
      * Long.MAX_VALUE or non-positive duration represents an unknown/live duration.
      */
     public static String formatPosition(
-            long durationMs, long positionMs, float playbackRate, long updatedAtMs, long nowMs) {
+            long durationMs,
+            long positionMs,
+            float playbackRate,
+            long updatedAtMs,
+            long nowMs,
+            String liveLabel) {
         long elapsed = Math.max(0, positionMs);
         if (Float.isFinite(playbackRate) && updatedAtMs > 0 && nowMs > updatedAtMs) {
             double projected = elapsed + (double) (nowMs - updatedAtMs) * playbackRate;
@@ -41,7 +46,7 @@ public final class TvMediaStatus {
                     ? Long.MAX_VALUE : (long) projected;
         }
         if (durationMs <= 0 || durationMs == Long.MAX_VALUE) {
-            return "LIVE · " + formatTime(elapsed);
+            return clean(liveLabel) + " · " + formatTime(elapsed);
         }
         long boundedDuration = durationMs;
         elapsed = Math.min(elapsed, boundedDuration);
