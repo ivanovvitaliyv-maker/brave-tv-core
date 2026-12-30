@@ -65,10 +65,22 @@ public final class TorrentStreamEngine implements AutoCloseable {
         boolean isVpnConnectedAndProtectingProcess();
     }
 
+    public enum ErrorCode {
+        P2P_CONSENT_REQUIRED,
+        VPN_REQUIRED,
+        INVALID_MAGNET,
+        ENGINE_ERROR,
+        STORAGE_ERROR,
+        VPN_LOST,
+        NO_SUPPORTED_VIDEO,
+        STREAM_ERROR,
+        SERVER_STOPPED
+    }
+
     public interface Listener {
         void onStatus(Status status);
         void onStreamReady(String url, String title, long sizeBytes);
-        void onError(String message);
+        void onError(ErrorCode error);
     }
 
     public static final class Status {
@@ -128,16 +140,16 @@ public final class TorrentStreamEngine implements AutoCloseable {
     private void startInternal(String magnetUri, boolean userAcceptedP2pSharing) {
         if (mClosed) return;
         if (!userAcceptedP2pSharing) {
-            postError("P2P sharing was not approved.");
+            postError(ErrorCode.P2P_CONSENT_REQUIRED);
             return;
         }
         if (!mNetworkGuard.isVpnConnectedAndProtectingProcess()) {
-            postError("Connect Proton VPN before starting a torrent.");
+            postError(ErrorCode.VPN_REQUIRED);
             return;
         }
         if (magnetUri == null || !magnetUri.regionMatches(true, 0, "magnet:?", 0, 8)
                 || magnetUri.length() > 8192) {
-            postError("This magnet link is invalid or too long.");
+            postError(ErrorCode.INVALID_MAGNET);
             return;
         }
 
@@ -170,7 +182,7 @@ public final class TorrentStreamEngine implements AutoCloseable {
                     } else if (alert.type() == AlertType.PIECE_FINISHED) {
                         publishStatus();
                     } else if (alert.type() == AlertType.TORRENT_ERROR) {
-                        postError("The torrent engine reported a download error.");
+                        postError(ErrorCode.ENGINE_ERROR);
                     }
                 }
             };
@@ -188,7 +200,7 @@ public final class TorrentStreamEngine implements AutoCloseable {
                             if (active != null && active.isValid()) active.pause();
                             if (!mVpnLossReported) {
                                 mVpnLossReported = true;
-                                postError("VPN protection was lost; torrent traffic has been paused.");
+                                postError(ErrorCode.VPN_LOST);
                             }
                         } else if (!mVpnLossReported) {
                             publishStatus();
@@ -198,17 +210,17 @@ public final class TorrentStreamEngine implements AutoCloseable {
                     1,
                     TimeUnit.SECONDS);
         } catch (RuntimeException exception) {
-            postError("Unable to start torrent engine: " + safeMessage(exception));
+            postError(ErrorCode.ENGINE_ERROR);
             stopSession();
         } catch (IOException exception) {
-            postError(safeMessage(exception));
+            postError(ErrorCode.STORAGE_ERROR);
             stopSession();
         }
     }
 
     private void prepareStream() {
         if (mClosed || !mNetworkGuard.isVpnConnectedAndProtectingProcess()) {
-            postError("VPN protection is unavailable; torrent streaming was stopped.");
+            postError(ErrorCode.VPN_LOST);
             stopSession();
             return;
         }
@@ -230,7 +242,7 @@ public final class TorrentStreamEngine implements AutoCloseable {
                 }
             }
             if (selected < 0 || largest <= 0) {
-                postError("No supported video file was found in this torrent.");
+                postError(ErrorCode.NO_SUPPORTED_VIDEO);
                 return;
             }
 
@@ -253,7 +265,7 @@ public final class TorrentStreamEngine implements AutoCloseable {
             publishStatus();
             postStreamReady("http://127.0.0.1:" + mServer.getLocalPort() + mStreamPath);
         } catch (IOException | RuntimeException exception) {
-            postError("Unable to prepare torrent stream: " + safeMessage(exception));
+            postError(ErrorCode.STREAM_ERROR);
         }
     }
 
@@ -272,7 +284,7 @@ public final class TorrentStreamEngine implements AutoCloseable {
                                     Socket client = mServer.accept();
                                     mClientExecutor.execute(() -> serve(client));
                                 } catch (IOException exception) {
-                                    if (!mClosed) postError("Local video server stopped.");
+                                    if (!mClosed) postError(ErrorCode.SERVER_STOPPED);
                                     return;
                                 }
                             }
@@ -478,9 +490,9 @@ public final class TorrentStreamEngine implements AutoCloseable {
         if (listener != null) mMain.post(() -> listener.onStreamReady(url, mVideoTitle, mVideoSize));
     }
 
-    private void postError(String message) {
+    private void postError(ErrorCode error) {
         Listener listener = mListener;
-        if (listener != null) mMain.post(() -> listener.onError(message));
+        if (listener != null) mMain.post(() -> listener.onError(error));
     }
 
     private void stopSession() {
@@ -509,13 +521,6 @@ public final class TorrentStreamEngine implements AutoCloseable {
         if (lower.endsWith(".webm")) return "video/webm";
         if (lower.endsWith(".ogv")) return "video/ogg";
         return "video/mp4";
-    }
-
-    private static String safeMessage(Throwable throwable) {
-        String message = throwable.getMessage();
-        return message == null || message.trim().isEmpty()
-                ? throwable.getClass().getSimpleName()
-                : message;
     }
 
     @Override
