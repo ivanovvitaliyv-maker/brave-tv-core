@@ -6,4 +6,43 @@
 <resources>
     <string name="app_name" translatable="false">Brave TV</string>
     <string name="brave_tv_home_brand" translatable="false">Brave TV</string>
+    <string name="brave_tv_media_web_media">Web media</string>
+    <string name="brave_tv_media_position_unavailable">Position unavailable</string>
+    <string name="brave_tv_media_live">LIVE</string>
+    <string name="brave_tv_media_seek_interval">Seek interval · %1$ds</string>
+    <string name="brave_tv_media_seek_interval_title">Seek interval</string>
+    <string name="brave_tv_media_seek_interval_description">Choose how far each skip moves</string>
+    <string name="brave_tv_media_seek_seconds">%1$d seconds</string>
+    <string name="brave_tv_media_stop_torrent">Stop torrent</string>
+    <string name="brave_tv_magnet_stream_action">Magnet stream</string>
+    <string name="brave_tv_magnet_open_title">Open magnet link</string>
+    <string name="brave_tv_magnet_open_description">Paste a magnet link to stream a video.</string>
+    <string name="brave_tv_magnet_continue">Continue</string>
+    <string name="brave_tv_magnet_clear">Clear</string>
+    <string name="brave_tv_magnet_cancel">Cancel</string>
+    <string name="brave_tv_magnet_hint">magnet:?xt=urn:btih:…</string>
+    <string name="brave_tv_magnet_too_long">Magnet link is too long.</string>
+    <string name="brave_tv_magnet_unsupported">This magnet link is not supported.</string>
+    <string name="brave_tv_torrent_title_fallback">Torrent video</string>
+    <string name="brave_tv_torrent_p2p_consent">BitTorrent may upload pieces from this device to other peers. Only stream content you have permission to access.</string>
+    <string name="brave_tv_torrent_vpn_active">Proton VPN protection is active.</string>
+    <string name="brave_tv_torrent_vpn_required">A connected Proton VPN tunnel is required before any torrent traffic.</string>
+    <string name="brave_tv_torrent_start_title">Start torrent stream</string>
+    <string name="brave_tv_torrent_start_subtitle">Private, VPN-protected playback</string>
+    <string name="brave_tv_torrent_resolving">Resolving magnet link…</string>
+    <string name="brave_tv_torrent_panel_title">Torrent stream</string>
+    <string name="brave_tv_torrent_preparing">Preparing video</string>
+    <string name="brave_tv_torrent_status">%1$s · %2$d%% · %3$s/s · %4$d peers</string>
+    <string name="brave_tv_torrent_status_summary">Torrent %1$d%% · %2$s/s</string>
+    <string name="brave_tv_torrent_streaming">Torrent streaming</string>
+    <string name="brave_tv_torrent_paused_vpn">Torrent paused · VPN required</string>
+    <string name="brave_tv_torrent_error">Torrent error</string>
+    <string name="brave_tv_torrent_error_invalid_magnet">Invalid or unsupported magnet link.</string>
+    <string name="brave_tv_torrent_error_p2p_consent">P2P sharing was not approved.</string>
+    <string name="brave_tv_torrent_error_storage">Unable to prepare private torrent storage.</string>
+    <string name="brave_tv_torrent_error_engine">Unable to start torrent engine.</string>
+    <string name="brave_tv_torrent_error_no_video">No supported video file was found in this torrent.</string>
+    <string name="brave_tv_torrent_error_file_path">Torrent file path is not valid.</string>
+    <string name="brave_tv_torrent_error_server">Local video server stopped.</string>
+    <string name="brave_tv_torrent_error_vpn">VPN protection was lost. Torrent traffic has been paused.</string>
 </resources>
