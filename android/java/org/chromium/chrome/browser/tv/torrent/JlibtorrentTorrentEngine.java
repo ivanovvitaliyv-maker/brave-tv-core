@@ -98,6 +98,7 @@ public final class JlibtorrentTorrentEngine implements TvTorrentStreamSource.Ver
     private volatile boolean mClosed;
     private volatile boolean mPaused;
     private volatile boolean mVpnBlocked;
+    private volatile boolean mStarted;
     private volatile TorrentHandle mHandle;
     private volatile FileStorage mFiles;
     private volatile int mSelectedIndex = -1;
@@ -126,6 +127,10 @@ public final class JlibtorrentTorrentEngine implements TvTorrentStreamSource.Ver
 
     private void startInternal(String magnetUri, boolean userAcceptedP2pSharing) {
         if (mClosed) return;
+        if (mStarted) {
+            postError("A torrent session is already active.");
+            return;
+        }
         if (!userAcceptedP2pSharing) {
             postError("P2P sharing was not approved.");
             return;
@@ -146,6 +151,7 @@ public final class JlibtorrentTorrentEngine implements TvTorrentStreamSource.Ver
                 throw new IOException("Cannot create private torrent storage.");
             }
 
+            mStarted = true;
             mSession = new SessionManager();
             mAlerts = new AlertListener() {
                 @Override
@@ -172,6 +178,8 @@ public final class JlibtorrentTorrentEngine implements TvTorrentStreamSource.Ver
                         }
                     } else if (alert.type() == AlertType.TORRENT_ERROR) {
                         postError("The torrent engine reported a transfer error.");
+                        try { mEngine.execute(JlibtorrentTorrentEngine.this::stopSession); }
+                        catch (java.util.concurrent.RejectedExecutionException ignored) {}
                     }
                 }
             };
@@ -179,7 +187,10 @@ public final class JlibtorrentTorrentEngine implements TvTorrentStreamSource.Ver
             mSession.start();
             // Do not enable sequential mode: Media3 positions drive piece deadlines.
             mSession.download(magnetUri, directory, TorrentFlags.AUTO_MANAGED);
-            mMonitor.scheduleAtFixedRate(this::monitorVpn, 1, 1, TimeUnit.SECONDS);
+            mMonitor.scheduleAtFixedRate(() -> {
+                monitorVpn();
+                if (!mVpnBlocked) publishStatus();
+            }, 1, 1, TimeUnit.SECONDS);
             mMonitor.schedule(() -> {
                 if (!mClosed && mFiles == null) postError("Timed out resolving torrent metadata.");
             }, METADATA_TIMEOUT_SECONDS, TimeUnit.SECONDS);
@@ -450,6 +461,7 @@ public final class JlibtorrentTorrentEngine implements TvTorrentStreamSource.Ver
         }
         mSession = null;
         mHandle = null;
+        mStarted = false;
     }
 
     private static boolean isVideoFile(String name) {
