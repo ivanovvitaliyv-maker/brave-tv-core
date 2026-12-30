@@ -10,9 +10,10 @@ public final class TvTorrentStreamSourceContractTest {
         if (!value) throw new AssertionError(message);
     }
 
-    private static final class FakeReader implements TvTorrentStreamSource.VerifiedReader {
+    private static final class FakeReader implements TvTorrentStreamSource.VerifiedReader, TvTorrentStreamSource.PausableReader {
         final byte[] bytes;
         boolean closed;
+        boolean paused;
         int reads;
         FakeReader(byte[] bytes) { this.bytes = bytes; }
         @Override public long size() { return bytes.length; }
@@ -25,6 +26,8 @@ public final class TvTorrentStreamSourceContractTest {
             System.arraycopy(bytes, (int) position, target, offset, count);
             return count;
         }
+        @Override public void pause() { paused = true; }
+        @Override public void resume() { paused = false; }
         @Override public void close() { closed = true; }
     }
 
@@ -54,6 +57,11 @@ public final class TvTorrentStreamSourceContractTest {
         catch (IndexOutOfBoundsException expected) { invalidRange = true; }
         check(invalidRange, "invalid destination ranges are rejected");
 
+        source.pause();
+        check(reader.paused, "pause must reach the backend");
+        source.resume();
+        check(!reader.paused, "resume must reach the backend");
+
         source.close();
         source.close();
         check(reader.closed, "close releases backend session exactly once");
@@ -66,6 +74,6 @@ public final class TvTorrentStreamSourceContractTest {
         try { new TvTorrentStreamSource(new FakeReader(new byte[0]), "video/mp4"); }
         catch (IOException expected) { emptyRejected = true; }
         check(emptyRejected, "empty selections are rejected");
-        System.out.println("Media3 torrent stream source contract: 10 assertions passed.");
+        System.out.println("Media3 torrent stream source contract: 12 assertions passed.");
     }
 }
