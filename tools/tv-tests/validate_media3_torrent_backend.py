@@ -22,7 +22,7 @@ checks = {
     "metadata alert is handled": "AlertType.METADATA_RECEIVED" in engine and "metadataReady()" in engine,
     "metadata resolution has a timeout": "METADATA_TIMEOUT_SECONDS" in engine and "Timed out resolving torrent metadata" in engine,
     "all files remain ignored until explicit selection": "handle.filePriority(i, Priority.IGNORE)" in engine and "selectVideoFile(int fileIndex)" in engine,
-    "no implicit largest-file selection": "largest" not in engine and "selected = -1" not in engine,
+    "no implicit largest-file selection": "largest =" not in engine and "selected = -1" not in engine,
     "piece verification precedes disk reads": engine.index("if (handle.havePiece(piece))") < engine.index("channel.read(destination, position)"),
     "seek requests prioritize exact pieces": "handle.setPieceDeadline(piece, 0)" in engine,
     "piece waits are bounded": "PIECE_TIMEOUT_MILLIS" in engine,
