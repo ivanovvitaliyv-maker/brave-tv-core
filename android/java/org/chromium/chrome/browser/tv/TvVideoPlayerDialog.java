@@ -38,7 +38,9 @@ import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.TrackSelectionParameters;
 import androidx.media3.common.VideoSize;
+import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.ProgressiveMediaSource;
 import androidx.media3.exoplayer.analytics.AnalyticsListener;
 
 import org.chromium.chrome.browser.app.BraveActivity;
@@ -78,6 +80,7 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
     private final LinearLayout mControls;
     private final TextView mTitleView;
     private final TextView mErrorView;
+    private final TvBufferIndicatorView mBufferIndicator;
     private final Button mPlayPause;
     private final Button mBack;
     private final Button mRewind;
@@ -85,6 +88,8 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
     private final Button mSubtitles;
     private final Button mSeekSetting;
     private ExoPlayer mPlayer;
+    private @Nullable TvStreamServer.StreamSource mTorrentSource;
+    private boolean mHasStartedPlayback;
     private boolean mPreparedOnce;
     private boolean mHasRenderedVideoFrame;
     private boolean mSubtitlesEnabled = true;
@@ -115,6 +120,15 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
                 if (!mClosed && mPlayer != null && mPlayer.isPlaying()) {
                     mControls.setVisibility(View.GONE);
                     mRoot.requestFocus();
+                }
+            };
+    private final Runnable mBufferMonitor =
+            new Runnable() {
+                @Override
+                public void run() {
+                    if (mClosed || mPlayer == null) return;
+                    updateBufferState();
+                    if (!mClosed) mHandler.postDelayed(this, TvStreamBufferPolicy.POLL_INTERVAL_MS);
                 }
             };
 
@@ -154,6 +168,14 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
         FrameLayout.LayoutParams spinnerParams =
                 new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER);
         mRoot.addView(mSpinner, spinnerParams);
+
+        mBufferIndicator = new TvBufferIndicatorView(activity);
+        mBufferIndicator.setVisibility(View.GONE);
+        FrameLayout.LayoutParams bufferParams =
+                new FrameLayout.LayoutParams(dp(28), dp(34), Gravity.BOTTOM | Gravity.END);
+        bufferParams.rightMargin = dp(26);
+        bufferParams.bottomMargin = dp(26);
+        mRoot.addView(mBufferIndicator, bufferParams);
 
         mTitleView = new TextView(activity);
         mTitleView.setText(mTitle);
@@ -275,13 +297,37 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
         return player;
     }
 
+    /** Opens a torrent-backed random-access source directly through Media3. */
+    public static TvVideoPlayerDialog showTorrent(
+            BraveActivity activity, TvStreamServer.StreamSource source, String displayName,
+            @Nullable File posterFile, String title) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed() || source == null) {
+            throw new IllegalArgumentException("A live activity and torrent stream source are required");
+        }
+        String safeName = displayName == null ? "movie" : displayName.replaceAll("[^A-Za-z0-9._-]", "_");
+        TvVideoPlayerDialog player = new TvVideoPlayerDialog(
+                activity, Uri.parse("torrent://local/" + safeName), posterFile, title);
+        player.mTorrentSource = source;
+        player.mDialog.show();
+        player.start();
+        return player;
+    }
+
     private void start() {
         mPoster.setVisibility(View.VISIBLE);
         mPoster.setLoading(true);
         mSpinner.setVisibility(View.VISIBLE);
         loadPosterAsync();
         try {
-            mPlayer = new ExoPlayer.Builder(mActivity).build();
+            DefaultLoadControl loadControl =
+                    new DefaultLoadControl.Builder()
+                            .setBufferDurationsMs(
+                                    (int) TvStreamBufferPolicy.MIN_TARGET_BUFFER_MS,
+                                    (int) TvStreamBufferPolicy.MAX_TARGET_BUFFER_MS,
+                                    (int) TvStreamBufferPolicy.INITIAL_START_BUFFER_MS,
+                                    (int) TvStreamBufferPolicy.REBUFFER_START_BUFFER_MS)
+                            .build();
+            mPlayer = new ExoPlayer.Builder(mActivity).setLoadControl(loadControl).build();
             AudioAttributes audioAttributes =
                     new AudioAttributes.Builder()
                             .setUsage(C.USAGE_MEDIA)
@@ -318,6 +364,7 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
                                 mHandler.removeCallbacks(mShowSpinner);
                                 if (mVideo.getAlpha() > 0f) mSpinner.setVisibility(View.GONE);
                             } else if (state == Player.STATE_ENDED) {
+                                mBufferIndicator.setVisibility(View.GONE);
                                 showControls();
                                 mPlayPause.setText("Replay");
                             }
@@ -329,7 +376,8 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
                             mPlayPause.setText(
                                     mErrorView.getVisibility() == View.VISIBLE ? "Retry"
                                             : mPlayer.getPlaybackState() == Player.STATE_ENDED ? "Replay"
-                                            : isPlaying ? "Pause" : "Play");
+                                            : isPlaying ? "Pause"
+                                            : !mHasStartedPlayback ? "Buffering" : "Play");
                             if (isPlaying) {
                                 if (mHasRenderedVideoFrame) showVideoFrame();
                                 scheduleHideControls();
@@ -343,6 +391,7 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
                             if (mClosed) return;
                             mHandler.removeCallbacks(mShowSpinner);
                             mSpinner.setVisibility(View.GONE);
+                            mBufferIndicator.setVisibility(View.GONE);
                             mPoster.setLoading(false);
                             mErrorView.setVisibility(View.VISIBLE);
                             mPlayPause.setText("Retry");
@@ -362,9 +411,20 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
                                     });
                         }
                     });
-            mPlayer.setMediaItem(buildMediaItem());
+            MediaItem mediaItem = buildMediaItem();
+            if (mTorrentSource != null) {
+                mPlayer.setMediaSource(
+                        new ProgressiveMediaSource.Factory(
+                                new TvTorrentDataSource.Factory(mTorrentSource))
+                                .createMediaSource(mediaItem));
+            } else {
+                mPlayer.setMediaItem(mediaItem);
+            }
             mPlayer.prepare();
-            mPlayer.play();
+            mPlayPause.setText("Buffering");
+            mBufferIndicator.setVisibility(View.GONE);
+            mHandler.removeCallbacks(mBufferMonitor);
+            mHandler.post(mBufferMonitor);
         } catch (RuntimeException failure) {
             mSpinner.setVisibility(View.GONE);
             mPoster.setLoading(false);
@@ -376,6 +436,25 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
             }
         }
         mRoot.requestFocus();
+    }
+
+    private void updateBufferState() {
+        if (mPlayer == null || mClosed) return;
+        long bufferedAheadMs = TvStreamBufferPolicy.bufferedAheadMs(
+                mPlayer.getBufferedPosition(), mPlayer.getCurrentPosition());
+        long durationMs = mPlayer.getDuration();
+        if (!mHasStartedPlayback
+                && TvStreamBufferPolicy.shouldStartPlayback(bufferedAheadMs, durationMs)) {
+            mHasStartedPlayback = true;
+            mPlayer.play();
+        }
+        boolean fullyBuffered = TvStreamBufferPolicy.isFullyBuffered(
+                mPlayer.getBufferedPosition(), durationMs);
+        boolean showIndicator = mHasStartedPlayback && mPlayer.getPlayWhenReady()
+                && !fullyBuffered
+                && TvStreamBufferPolicy.shouldShowLowBufferIndicator(
+                        mBufferIndicator.getVisibility() == View.VISIBLE, bufferedAheadMs);
+        mBufferIndicator.setVisibility(showIndicator ? View.VISIBLE : View.GONE);
     }
 
     private void showVideoFrame() {
@@ -403,6 +482,12 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
                             .build());
         }
         if (!subtitles.isEmpty()) builder.setSubtitleConfigurations(subtitles);
+        if (mTorrentSource != null) {
+            String mimeType = mTorrentSource.mimeType();
+            if (mimeType != null && mimeType.matches("[A-Za-z0-9.+-]+/[A-Za-z0-9.+-]+")) {
+                builder.setMimeType(mimeType);
+            }
+        }
         return builder.build();
     }
 
@@ -484,21 +569,27 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
         if (mPlayer.getPlaybackState() == Player.STATE_IDLE) {
             mPreparedOnce = false;
             mHasRenderedVideoFrame = false;
+            mHasStartedPlayback = false;
             mVideo.setAlpha(0f);
             mErrorView.setVisibility(View.GONE);
             mPoster.setVisibility(View.VISIBLE);
             mPoster.setLoading(true);
             mSpinner.setVisibility(View.VISIBLE);
             mPlayer.prepare();
-            mPlayer.play();
+            mPlayPause.setText("Buffering");
         } else if (mPlayer.isPlaying()) {
             mPlayer.pause();
         } else if (mPlayer.getPlaybackState() == Player.STATE_ENDED) {
+            mHasStartedPlayback = false;
             mPlayer.seekTo(0);
+            mPlayPause.setText("Buffering");
+        } else if (mHasStartedPlayback) {
             mPlayer.play();
         } else {
-            mPlayer.play();
+            updateBufferState();
         }
+        mHandler.removeCallbacks(mBufferMonitor);
+        mHandler.post(mBufferMonitor);
         showControls();
     }
 
@@ -568,6 +659,7 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
         mActivity.getLifecycle().removeObserver(mLifecycleObserver);
         mResumeAfterLifecycleStart = false;
         mHandler.removeCallbacksAndMessages(null);
+        mBufferIndicator.setVisibility(View.GONE);
         if (mSeekDialog != null) {
             mSeekDialog.dismiss();
             mSeekDialog = null;
@@ -581,6 +673,14 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
             mPlayer = null;
         }
         mArtworkExecutor.shutdownNow();
+        if (mTorrentSource != null) {
+            try {
+                mTorrentSource.close();
+            } catch (RuntimeException ignored) {
+                // The player is already closing; do not retain its torrent stream owner.
+            }
+            mTorrentSource = null;
+        }
         if (mDialog.isShowing()) mDialog.dismiss();
     }
 

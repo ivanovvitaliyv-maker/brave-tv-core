@@ -76,8 +76,9 @@ dialog over the existing `BraveActivity`; it does not launch an external app or 
 - Embedded text tracks are supported by Media3; matching local `.srt` and `.vtt` sidecars are
   attached when a downloaded movie has one beside it.
 - Completed video downloads expose a `Play video` action in the TV Downloads panel and play
-  inside this dialog. The public `show()` API also accepts a `TvStreamServer` loopback URL, so the
-  future torrent file-selection flow can open the same in-app player without an architectural swap.
+  inside this dialog. The public `showTorrent()` API accepts a verified random-access source and attaches it directly to
+  Media3 through `TvTorrentDataSource`; Media3 byte-range opens and seeks map to the torrent
+  engine's random-access reads. The existing loopback bridge remains available to other consumers.
 
 The browser's existing web MediaSession panel remains separate from this dedicated movie player.
 The torrent engine and magnet-selection UI are not yet integrated, so magnet playback is not
@@ -96,3 +97,21 @@ claimed end-to-end. Full Chromium/Android build, APK and physical-device validat
 - No spinner text or extra buffering chrome appears.
 - No artwork, metadata, or title is fetched remotely without an explicit user action.
 - Player controls remain minimal, remote navigable, and consistent with Material 3.
+
+
+## Movie-time streaming buffer policy
+
+- A selected movie begins in preparation/buffering mode; playback is not released until at least
+  2 minutes 30 seconds of playable media time is buffered ahead of the playhead.
+- After playback starts, Media3 continues filling toward a five-minute forward buffer. The
+  configured 4:30–5:30 window allows normal segment and network variation.
+- If playable media ahead drops below two minutes, show a small animated hourglass at the
+  bottom-right of the player. Keep it visible until at least four minutes are buffered again;
+  the 2:00/4:00 hysteresis prevents visual flicker.
+- Buffer calculations use the player's buffered media timestamp minus its current playback
+  position, never the number of downloaded bytes. Unknown/negative buffer positions are treated
+  as zero.
+- The torrent playback entry point accepts a torrent engine's verified random-access
+  TvStreamServer.StreamSource and feeds it directly to Media3 through TvTorrentDataSource.
+  The engine adapter must return only verified pieces from readAt(), support concurrent range
+  reads, and release its session when close() is called.
