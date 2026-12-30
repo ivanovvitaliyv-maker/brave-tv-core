@@ -38,12 +38,14 @@ import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.TrackSelectionParameters;
 import androidx.media3.common.VideoSize;
+import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.analytics.AnalyticsListener;
 
 import org.chromium.chrome.browser.app.BraveActivity;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -78,6 +80,7 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
     private final LinearLayout mControls;
     private final TextView mTitleView;
     private final TextView mErrorView;
+    private final TvBufferIndicatorView mBufferIndicator;
     private final Button mPlayPause;
     private final Button mBack;
     private final Button mRewind;
@@ -85,6 +88,8 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
     private final Button mSubtitles;
     private final Button mSeekSetting;
     private ExoPlayer mPlayer;
+    private @Nullable TvStreamServer mOwnedStreamServer;
+    private boolean mHasStartedPlayback;
     private boolean mPreparedOnce;
     private boolean mHasRenderedVideoFrame;
     private boolean mSubtitlesEnabled = true;
@@ -115,6 +120,15 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
                 if (!mClosed && mPlayer != null && mPlayer.isPlaying()) {
                     mControls.setVisibility(View.GONE);
                     mRoot.requestFocus();
+                }
+            };
+    private final Runnable mBufferMonitor =
+            new Runnable() {
+                @Override
+                public void run() {
+                    if (mClosed || mPlayer == null) return;
+                    updateBufferState();
+                    if (!mClosed) mHandler.postDelayed(this, TvStreamBufferPolicy.POLL_INTERVAL_MS);
                 }
             };
 
@@ -154,6 +168,14 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
         FrameLayout.LayoutParams spinnerParams =
                 new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER);
         mRoot.addView(mSpinner, spinnerParams);
+
+        mBufferIndicator = new TvBufferIndicatorView(activity);
+        mBufferIndicator.setVisibility(View.GONE);
+        FrameLayout.LayoutParams bufferParams =
+                new FrameLayout.LayoutParams(dp(28), dp(34), Gravity.BOTTOM | Gravity.END);
+        bufferParams.rightMargin = dp(26);
+        bufferParams.bottomMargin = dp(26);
+        mRoot.addView(mBufferIndicator, bufferParams);
 
         mTitleView = new TextView(activity);
         mTitleView.setText(mTitle);
@@ -275,13 +297,43 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
         return player;
     }
 
+    /** Opens a torrent-backed random-access source through the protected loopback bridge. */
+    public static TvVideoPlayerDialog showTorrent(
+            BraveActivity activity, TvStreamServer.StreamSource source, String displayName,
+            @Nullable File posterFile, String title) throws IOException {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed() || source == null) {
+            throw new IllegalArgumentException("A live activity and torrent stream source are required");
+        }
+        TvStreamServer server = new TvStreamServer();
+        try {
+            String streamUrl = server.registerSource(source, displayName);
+            TvVideoPlayerDialog player =
+                    new TvVideoPlayerDialog(activity, Uri.parse(streamUrl), posterFile, title);
+            player.mOwnedStreamServer = server;
+            player.mDialog.show();
+            player.start();
+            return player;
+        } catch (RuntimeException | IOException failure) {
+            server.close();
+            throw failure;
+        }
+    }
+
     private void start() {
         mPoster.setVisibility(View.VISIBLE);
         mPoster.setLoading(true);
         mSpinner.setVisibility(View.VISIBLE);
         loadPosterAsync();
         try {
-            mPlayer = new ExoPlayer.Builder(mActivity).build();
+            DefaultLoadControl loadControl =
+                    new DefaultLoadControl.Builder()
+                            .setBufferDurationsMs(
+                                    (int) TvStreamBufferPolicy.MIN_TARGET_BUFFER_MS,
+                                    (int) TvStreamBufferPolicy.MAX_TARGET_BUFFER_MS,
+                                    (int) TvStreamBufferPolicy.INITIAL_START_BUFFER_MS,
+                                    (int) TvStreamBufferPolicy.REBUFFER_START_BUFFER_MS)
+                            .build();
+            mPlayer = new ExoPlayer.Builder(mActivity).setLoadControl(loadControl).build();
             AudioAttributes audioAttributes =
                     new AudioAttributes.Builder()
                             .setUsage(C.USAGE_MEDIA)
@@ -329,7 +381,8 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
                             mPlayPause.setText(
                                     mErrorView.getVisibility() == View.VISIBLE ? "Retry"
                                             : mPlayer.getPlaybackState() == Player.STATE_ENDED ? "Replay"
-                                            : isPlaying ? "Pause" : "Play");
+                                            : isPlaying ? "Pause"
+                                            : !mHasStartedPlayback ? "Buffering" : "Play");
                             if (isPlaying) {
                                 if (mHasRenderedVideoFrame) showVideoFrame();
                                 scheduleHideControls();
@@ -364,7 +417,10 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
                     });
             mPlayer.setMediaItem(buildMediaItem());
             mPlayer.prepare();
-            mPlayer.play();
+            mPlayPause.setText("Buffering");
+            mBufferIndicator.setVisibility(View.GONE);
+            mHandler.removeCallbacks(mBufferMonitor);
+            mHandler.post(mBufferMonitor);
         } catch (RuntimeException failure) {
             mSpinner.setVisibility(View.GONE);
             mPoster.setLoading(false);
@@ -376,6 +432,20 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
             }
         }
         mRoot.requestFocus();
+    }
+
+    private void updateBufferState() {
+        if (mPlayer == null || mClosed) return;
+        long bufferedAheadMs = TvStreamBufferPolicy.bufferedAheadMs(
+                mPlayer.getBufferedPosition(), mPlayer.getCurrentPosition());
+        if (!mHasStartedPlayback && TvStreamBufferPolicy.shouldStartPlayback(bufferedAheadMs)) {
+            mHasStartedPlayback = true;
+            mPlayer.play();
+        }
+        boolean showIndicator = mHasStartedPlayback && mPlayer.getPlayWhenReady()
+                && TvStreamBufferPolicy.shouldShowLowBufferIndicator(
+                        mBufferIndicator.getVisibility() == View.VISIBLE, bufferedAheadMs);
+        mBufferIndicator.setVisibility(showIndicator ? View.VISIBLE : View.GONE);
     }
 
     private void showVideoFrame() {
@@ -568,6 +638,7 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
         mActivity.getLifecycle().removeObserver(mLifecycleObserver);
         mResumeAfterLifecycleStart = false;
         mHandler.removeCallbacksAndMessages(null);
+        mBufferIndicator.setVisibility(View.GONE);
         if (mSeekDialog != null) {
             mSeekDialog.dismiss();
             mSeekDialog = null;
@@ -581,6 +652,10 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
             mPlayer = null;
         }
         mArtworkExecutor.shutdownNow();
+        if (mOwnedStreamServer != null) {
+            mOwnedStreamServer.close();
+            mOwnedStreamServer = null;
+        }
         if (mDialog.isShowing()) mDialog.dismiss();
     }
 
