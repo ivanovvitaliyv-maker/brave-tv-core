@@ -53,7 +53,7 @@ public final class TvPosterResolverContractTest {
                 for (File file : otherDirectory.listFiles()) file.delete();
                 otherDirectory.delete();
             }
-            System.out.println("TV poster resolver contract: 7 assertions passed.");
+            System.out.println("TV poster resolver contract: 8 assertions passed.");
         } finally {
             for (File file : directory.listFiles()) file.delete();
             directory.delete();
