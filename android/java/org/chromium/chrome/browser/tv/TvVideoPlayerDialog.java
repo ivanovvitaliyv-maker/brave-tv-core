@@ -39,6 +39,7 @@ import androidx.media3.common.Player;
 import androidx.media3.common.TrackSelectionParameters;
 import androidx.media3.common.VideoSize;
 import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.source.ProgressiveMediaSource;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.analytics.AnalyticsListener;
 
@@ -88,7 +89,7 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
     private final Button mSubtitles;
     private final Button mSeekSetting;
     private ExoPlayer mPlayer;
-    private @Nullable TvStreamServer mOwnedStreamServer;
+    private @Nullable TvStreamServer.StreamSource mTorrentSource;
     private boolean mHasStartedPlayback;
     private boolean mPreparedOnce;
     private boolean mHasRenderedVideoFrame;
@@ -300,23 +301,17 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
     /** Opens a torrent-backed random-access source through the protected loopback bridge. */
     public static TvVideoPlayerDialog showTorrent(
             BraveActivity activity, TvStreamServer.StreamSource source, String displayName,
-            @Nullable File posterFile, String title) throws IOException {
+            @Nullable File posterFile, String title) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed() || source == null) {
             throw new IllegalArgumentException("A live activity and torrent stream source are required");
         }
-        TvStreamServer server = new TvStreamServer();
-        try {
-            String streamUrl = server.registerSource(source, displayName);
-            TvVideoPlayerDialog player =
-                    new TvVideoPlayerDialog(activity, Uri.parse(streamUrl), posterFile, title);
-            player.mOwnedStreamServer = server;
-            player.mDialog.show();
-            player.start();
-            return player;
-        } catch (RuntimeException | IOException failure) {
-            server.close();
-            throw failure;
-        }
+        String safeName = displayName == null ? "movie" : displayName.replaceAll("[^A-Za-z0-9._-]", "_");
+        TvVideoPlayerDialog player = new TvVideoPlayerDialog(
+                activity, Uri.parse("torrent://local/" + safeName), posterFile, title);
+        player.mTorrentSource = source;
+        player.mDialog.show();
+        player.start();
+        return player;
     }
 
     private void start() {
@@ -396,6 +391,7 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
                             if (mClosed) return;
                             mHandler.removeCallbacks(mShowSpinner);
                             mSpinner.setVisibility(View.GONE);
+                            mBufferIndicator.setVisibility(View.GONE);
                             mPoster.setLoading(false);
                             mErrorView.setVisibility(View.VISIBLE);
                             mPlayPause.setText("Retry");
@@ -415,7 +411,15 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
                                     });
                         }
                     });
-            mPlayer.setMediaItem(buildMediaItem());
+            MediaItem mediaItem = buildMediaItem();
+            if (mTorrentSource != null) {
+                mPlayer.setMediaSource(
+                        new ProgressiveMediaSource.Factory(
+                                new TvTorrentDataSource.Factory(mTorrentSource))
+                                .createMediaSource(mediaItem));
+            } else {
+                mPlayer.setMediaItem(mediaItem);
+            }
             mPlayer.prepare();
             mPlayPause.setText("Buffering");
             mBufferIndicator.setVisibility(View.GONE);
@@ -473,6 +477,16 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
                             .build());
         }
         if (!subtitles.isEmpty()) builder.setSubtitleConfigurations(subtitles);
+        if (mTorrentSource != null) {
+            String mimeType = mTorrentSource.mimeType();
+            if (mimeType != null && mimeType.matches("[A-Za-z0-9!#        if (!subtitles.isEmpty()) builder.setSubtitleConfigurations(subtitles);
+        return builder.build();
+^_.+-]+/[A-Za-z0-9!#        if (!subtitles.isEmpty()) builder.setSubtitleConfigurations(subtitles);
+        return builder.build();
+^_.+-]+")) {
+                builder.setMimeType(mimeType);
+            }
+        }
         return builder.build();
     }
 
@@ -554,21 +568,27 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
         if (mPlayer.getPlaybackState() == Player.STATE_IDLE) {
             mPreparedOnce = false;
             mHasRenderedVideoFrame = false;
+            mHasStartedPlayback = false;
             mVideo.setAlpha(0f);
             mErrorView.setVisibility(View.GONE);
             mPoster.setVisibility(View.VISIBLE);
             mPoster.setLoading(true);
             mSpinner.setVisibility(View.VISIBLE);
             mPlayer.prepare();
-            mPlayer.play();
+            mPlayPause.setText("Buffering");
         } else if (mPlayer.isPlaying()) {
             mPlayer.pause();
         } else if (mPlayer.getPlaybackState() == Player.STATE_ENDED) {
+            mHasStartedPlayback = false;
             mPlayer.seekTo(0);
+            mPlayPause.setText("Buffering");
+        } else if (mHasStartedPlayback) {
             mPlayer.play();
         } else {
-            mPlayer.play();
+            updateBufferState();
         }
+        mHandler.removeCallbacks(mBufferMonitor);
+        mHandler.post(mBufferMonitor);
         showControls();
     }
 
@@ -652,9 +672,13 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
             mPlayer = null;
         }
         mArtworkExecutor.shutdownNow();
-        if (mOwnedStreamServer != null) {
-            mOwnedStreamServer.close();
-            mOwnedStreamServer = null;
+        if (mTorrentSource != null) {
+            try {
+                mTorrentSource.close();
+            } catch (RuntimeException ignored) {
+                // The player is already closing; do not retain its torrent stream owner.
+            }
+            mTorrentSource = null;
         }
         if (mDialog.isShowing()) mDialog.dismiss();
     }
