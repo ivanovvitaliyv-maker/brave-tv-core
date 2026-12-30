@@ -44,6 +44,7 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource;
 import androidx.media3.exoplayer.analytics.AnalyticsListener;
 
 import org.chromium.chrome.browser.app.BraveActivity;
+import org.chromium.chrome.browser.tv.torrent.TvTorrentStreamSource;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -394,6 +395,9 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
                             mBufferIndicator.setVisibility(View.GONE);
                             mPoster.setLoading(false);
                             mErrorView.setVisibility(View.VISIBLE);
+                            if (mTorrentSource instanceof TvTorrentStreamSource) {
+                                ((TvTorrentStreamSource) mTorrentSource).pause();
+                            }
                             mPlayPause.setText("Retry");
                             showControls();
                         }
