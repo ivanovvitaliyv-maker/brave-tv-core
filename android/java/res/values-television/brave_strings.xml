@@ -27,6 +27,7 @@
     <string name="brave_tv_torrent_p2p_consent">BitTorrent may upload pieces from this device to other peers. Only stream content you have permission to access.</string>
     <string name="brave_tv_torrent_vpn_active">Proton VPN protection is active.</string>
     <string name="brave_tv_torrent_vpn_required">A connected Proton VPN tunnel is required before any torrent traffic.</string>
+    <string name="brave_tv_torrent_start_action">Start stream</string>
     <string name="brave_tv_torrent_start_title">Start torrent stream</string>
     <string name="brave_tv_torrent_start_subtitle">Private, VPN-protected playback</string>
     <string name="brave_tv_torrent_resolving">Resolving magnet link…</string>
