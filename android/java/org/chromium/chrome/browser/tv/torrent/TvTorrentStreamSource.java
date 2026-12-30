@@ -29,6 +29,12 @@ public final class TvTorrentStreamSource implements TvStreamServer.StreamSource 
         @Override void close() throws IOException;
     }
 
+    /** Optional transport lifecycle contract used by Media3 play/pause and Activity lifecycle. */
+    public interface PausableReader {
+        void pause();
+        void resume();
+    }
+
     private final VerifiedReader mReader;
     private final long mSize;
     private final String mMimeType;
@@ -71,6 +77,14 @@ public final class TvTorrentStreamSource implements TvStreamServer.StreamSource 
             throw new IOException("Verified torrent reader returned an invalid read length");
         }
         return count;
+    }
+
+    public void pause() {
+        if (!mClosed && mReader instanceof PausableReader) ((PausableReader) mReader).pause();
+    }
+
+    public void resume() {
+        if (!mClosed && mReader instanceof PausableReader) ((PausableReader) mReader).resume();
     }
 
     @Override
