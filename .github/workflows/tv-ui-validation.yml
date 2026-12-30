@@ -18,6 +18,9 @@ on:
       - "android/java/org/chromium/chrome/browser/tv/presentation/TvPresentation.kt"
       - "android/java/org/chromium/chrome/browser/tv/TvRemoteInput.java"
       - "android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvMediaPanel.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvMediaStatus.java"
+      - "tools/tv-tests/TvMediaStatusContractTest.java"
       - "tools/tv-tests/TvMagnetUriContractTest.java"
       - "android/javatests/org/chromium/chrome/browser/tv/TvPresentationTest.java"
       - "tools/tv-tests/**"
@@ -43,6 +46,8 @@ jobs:
             android/java/org/chromium/chrome/browser/tv/presentation/TvPresentation.kt
             android/java/org/chromium/chrome/browser/tv/TvRemoteInput.java
             android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java
+            android/java/org/chromium/chrome/browser/tv/TvMediaPanel.java
+            android/java/org/chromium/chrome/browser/tv/TvMediaStatus.java
             android/javatests/org/chromium/chrome/browser/tv/TvPresentationTest.java
             tools/tv-tests
           sparse-checkout-cone-mode: false
@@ -74,6 +79,17 @@ jobs:
             android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java \
             tools/tv-tests/TvMagnetUriContractTest.java
           java -ea -cp "$classes" TvMagnetUriContractTest
+
+      - name: Run media-session presentation contract tests on the host JVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          classes="$RUNNER_TEMP/tv-media-classes"
+          mkdir -p "$classes"
+          javac -Xlint:all -Werror -d "$classes" \
+            android/java/org/chromium/chrome/browser/tv/TvMediaStatus.java \
+            tools/tv-tests/TvMediaStatusContractTest.java
+          java -ea -cp "$classes" TvMediaStatusContractTest
 
       - name: Validate Android XML and TV branding contracts
         shell: bash
