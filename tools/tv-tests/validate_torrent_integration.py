@@ -10,6 +10,8 @@ root = Path(__file__).resolve().parents[2]
 read = lambda path: (root / path).read_text(encoding="utf-8")
 
 controls = read("android/java/org/chromium/chrome/browser/tv/TvBrowserControls.java")
+resources = read("android/java/res/values-television/brave_strings.xml")
+parser = read("android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java")
 media = read("android/java/org/chromium/chrome/browser/tv/TvMediaPanel.java")
 engine = read("android/java/org/chromium/chrome/browser/tv/torrent/TorrentStreamEngine.java")
 presentation_gn = read(
@@ -21,11 +23,11 @@ bootstrap = read("tools/download_jlibtorrent_android.py")
 seek = read("android/java/org/chromium/chrome/browser/tv/TvMediaSeekInterval.java")
 
 checks = {
-    "TV menu exposes magnet streaming": '"Magnet stream"' in controls,
+    "TV menu exposes magnet streaming": "brave_tv_magnet_stream_action" in controls and "Magnet stream" in resources,
     "VPN provider defaults closed": (
         "sTorrentVpnProtectionProvider = () -> false" in controls
     ),
-    "P2P upload consent is explicit": "may upload pieces" in controls,
+    "P2P upload consent is localized": "brave_tv_torrent_p2p_consent" in controls and "may upload pieces" in resources,
     "stream status reaches playback controls": "setTorrentStatus" in controls
     and "setTorrentStatus" in media,
     "stream server binds to loopback": 'InetAddress.getByName("127.0.0.1")' in engine,
@@ -46,6 +48,9 @@ checks = {
         "OPTIONS_SECONDS = {10, 30, 60}" in seek
     ),
     "seek selection persists": 'putInt("seek_interval_seconds"' in media,
+    "engine errors use typed codes": "enum ErrorCode" in engine and "onError(ErrorCode error)" in engine,
+    "conflicting magnet identities are rejected": "!exactTopic.equals(topic.exactTopic)" in parser,
+    "media and torrent strings are localized": "brave_tv_torrent_status" in resources and "brave_tv_media_seek_interval" in resources,
     "active torrent can be stopped from playback controls": (
         '"Stop torrent"' in media and "stopTorrentStream" in controls
     ),
