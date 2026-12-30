@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Static integration guards for the Media3-native torrent engine."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+engine = read("android/java/org/chromium/chrome/browser/tv/torrent/JlibtorrentTorrentEngine.java")
+source = read("android/java/org/chromium/chrome/browser/tv/torrent/TvTorrentStreamSource.java")
+flow = read("android/java/org/chromium/chrome/browser/tv/TvTorrentFlow.java")
+player = read("android/java/org/chromium/chrome/browser/tv/TvVideoPlayerDialog.java")
+data_source = read("android/java/org/chromium/chrome/browser/tv/TvTorrentDataSource.java")
+
+checks = {
+    "backend implements verified random-access reader": "implements TvTorrentStreamSource.VerifiedReader" in engine,
+    "backend exposes pause and resume": "TvTorrentStreamSource.PausableReader" in engine and "void pause()" in engine and "void resume()" in engine,
+    "metadata alert is handled": "AlertType.METADATA_RECEIVED" in engine and "metadataReady()" in engine,
+    "metadata resolution has a timeout": "METADATA_TIMEOUT_SECONDS" in engine and "Timed out resolving torrent metadata" in engine,
+    "all files remain ignored until explicit selection": "handle.filePriority(i, Priority.IGNORE)" in engine and "selectVideoFile(int fileIndex)" in engine,
+    "no implicit largest-file selection": "largest" not in engine and "selected = -1" not in engine,
+    "piece verification precedes disk reads": engine.index("if (handle.havePiece(piece))") < engine.index("channel.read(destination, position)"),
+    "seek requests prioritize exact pieces": "handle.setPieceDeadline(piece, 0)" in engine,
+    "piece waits are bounded": "PIECE_TIMEOUT_MILLIS" in engine,
+    "VPN guard is mandatory and fail closed": "networkGuard == null" in engine and "return false;" in engine and "mVpnBlocked" in engine,
+    "VPN loss pauses native transfer": "handle.pause()" in engine and "VPN protection was lost" in engine,
+    "cancellation wakes blocked readers": "mReadLock.notifyAll()" in engine and "Torrent session was cancelled" in engine,
+    "P2P upload consent is explicit": "Agree and continue" in flow and "userAcceptedP2pSharing" in engine,
+    "file picker requires a user choice": "Choose a video" in flow and ".setItems(labels" in flow,
+    "torrent stream reaches existing Media3 player": "TvVideoPlayerDialog.showTorrent" in flow and "TvTorrentDataSource.Factory(mTorrentSource)" in player,
+    "Media3 source delegates pause/resume": "PausableReader" in source and "torrent.pause()" in player and "torrent.resume()" in player,
+    "no competing HTTP playback server in backend": "ServerSocket" not in engine and "HttpServer" not in engine,
+    "no Proton implementation is committed in engine": "Proton" not in engine and "vpn-core-internal" not in engine,
+    "DataSource maps Media3 positions to random access": "mSource.readAt(mPosition" in data_source,
+}
+
+failed = [name for name, passed in checks.items() if not passed]
+for name, passed in checks.items():
+    print(("PASS " if passed else "FAIL ") + name)
+if failed:
+    raise SystemExit(f"{len(failed)} torrent integration checks failed")
+print(f"{len(checks)} Media3 torrent integration checks passed.")
