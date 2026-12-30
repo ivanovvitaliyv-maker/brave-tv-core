@@ -53,6 +53,12 @@ public final class TvMediaStatus {
         return formatTime(elapsed) + " / " + formatTime(boundedDuration);
     }
 
+    /** Sanitizes untrusted torrent or page metadata for a single-line UI label. */
+    public static String sanitizeLabel(String value, String fallback) {
+        String safe = clean(value);
+        return safe.isEmpty() ? clean(fallback) : safe;
+    }
+
     private static String clean(String value) {
         if (value == null || value.isEmpty()) return "";
         StringBuilder result = new StringBuilder();
