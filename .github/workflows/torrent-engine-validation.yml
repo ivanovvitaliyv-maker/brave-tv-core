@@ -77,13 +77,13 @@ jobs:
           python3 -m py_compile tools/download_jlibtorrent_android.py
           python3 tools/tv-tests/validate_torrent_integration.py
 
-      - name: Assemble Android torrent engine AAR
+      - name: Compile torrent wrapper and assemble validation AAR
         run: gradle -p torrent-engine :torrent-engine:assembleRelease --no-daemon
 
       - name: Upload engine AAR
         uses: actions/upload-artifact@v4
         with:
-          name: brave-tv-torrent-engine-aar
+          name: brave-tv-torrent-engine-wrapper-aar
           path: torrent-engine/torrent-engine/build/outputs/aar/torrent-engine-release.aar
           if-no-files-found: error
           retention-days: 14
