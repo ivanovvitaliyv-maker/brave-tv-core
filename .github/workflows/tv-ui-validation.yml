@@ -70,8 +70,8 @@ jobs:
           set -euo pipefail
           classes="$RUNNER_TEMP/tv-magnet-classes"
           mkdir -p "$classes"
-          javac -Xlint:all -Werror -d "$classes" \\
-            android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java \\
+          javac -Xlint:all -Werror -d "$classes" \
+            android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java \
             tools/tv-tests/TvMagnetUriContractTest.java
           java -ea -cp "$classes" TvMagnetUriContractTest
 
