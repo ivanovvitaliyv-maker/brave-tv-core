@@ -5,6 +5,8 @@
 
 package org.chromium.chrome.browser.tv;
 
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.SystemClock;
 
 import androidx.annotation.Nullable;
@@ -41,7 +43,10 @@ final class TvMediaPanel {
     private final TvPresentation.Action mPlayPause;
     private final TvPresentation.Action mBackward;
     private final TvPresentation.Action mForward;
+    private final TvPresentation.Action mSeekSettings;
     private final TvPresentation.Action mControls;
+    private final SharedPreferences mPreferences;
+    private int mSeekSeconds;
     private @Nullable AlertDialog mDialog;
     private Set<Integer> mActions = Set.of();
     private boolean mControllable;
@@ -76,6 +81,9 @@ final class TvMediaPanel {
         mTab = tab;
         mWebContents = contents;
         mOnClose = onClose;
+        mPreferences = activity.getSharedPreferences("brave_tv_media", Context.MODE_PRIVATE);
+        mSeekSeconds = TvMediaSeekSettings.normalize(
+                mPreferences.getInt("seek_interval_seconds", TvMediaSeekSettings.DEFAULT_SECONDS));
         mSession = MediaSession.fromWebContents(contents);
         mControllable = mSession != null && mSession.isControllable();
         mPanel =
@@ -87,8 +95,10 @@ final class TvMediaPanel {
         mTrackInfo = mPanel.addDescription("Web media", true);
         mPositionInfo = mPanel.addDescription("Position unavailable", false);
         mPlayPause = mPanel.addAction(R.string.brave_tv_play, mControllable, this::togglePlayback);
-        mBackward = mPanel.addAction(R.string.brave_tv_seek_backward, false, () -> seek(-10000));
-        mForward = mPanel.addAction(R.string.brave_tv_seek_forward, false, () -> seek(10000));
+        mBackward = mPanel.addAction(R.string.brave_tv_seek_backward, false, () -> seek(-TvMediaSeekSettings.toMillis(mSeekSeconds)));
+        mForward = mPanel.addAction(R.string.brave_tv_seek_forward, false, () -> seek(TvMediaSeekSettings.toMillis(mSeekSeconds)));
+        mSeekSettings = mPanel.addItem(
+                TvMediaSeekSettings.label(mSeekSeconds), 0, this::showSeekIntervalDialog);
         mControls = mPanel.addAction(R.string.brave_tv_controls, true, onClose);
         // Registration immediately replays cached state, so build the buttons first.
         mObserver =
@@ -163,6 +173,23 @@ final class TvMediaPanel {
         mTab.removeObserver(mTabObserver);
         if (mDialog != null) mDialog.dismiss();
         mDialog = null;
+    }
+
+    private void showSeekIntervalDialog() {
+        if (!isUsable()) return;
+        new AlertDialog.Builder(mActivity)
+                .setTitle("Seek interval")
+                .setSingleChoiceItems(
+                        TvMediaSeekSettings.options(),
+                        TvMediaSeekSettings.optionIndex(mSeekSeconds),
+                        (dialog, which) -> {
+                            mSeekSeconds = TvMediaSeekSettings.secondsForOption(which);
+                            mPreferences.edit().putInt("seek_interval_seconds", mSeekSeconds).apply();
+                            mSeekSettings.setLabel(TvMediaSeekSettings.label(mSeekSeconds));
+                            dialog.dismiss();
+                        })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private boolean canSeek(int action) {
