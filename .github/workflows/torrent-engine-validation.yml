@@ -16,6 +16,16 @@ on:
     paths:
       - "torrent-engine/**"
       - "android/java/org/chromium/chrome/browser/tv/torrent/**"
+      - "android/java/org/chromium/chrome/browser/tv/TvBrowserControls.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvMediaPanel.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvMediaSeekInterval.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvMediaStatus.java"
+      - "android/java/org/chromium/chrome/browser/tv/presentation/BUILD.gn"
+      - "third_party/android_deps/BUILD.gn"
+      - "tools/download_jlibtorrent_android.py"
+      - "tools/tv-tests/validate_torrent_integration.py"
+      - "DEPS"
       - ".github/workflows/torrent-engine-validation.yml"
   workflow_dispatch:
 
@@ -31,9 +41,19 @@ jobs:
         with:
           fetch-depth: 1
           sparse-checkout: |
-            torrent-engine
-            android/java/org/chromium/chrome/browser/tv/torrent
-          sparse-checkout-cone-mode: true
+            /torrent-engine/
+            /android/java/org/chromium/chrome/browser/tv/torrent/
+            /android/java/org/chromium/chrome/browser/tv/TvBrowserControls.java
+            /android/java/org/chromium/chrome/browser/tv/TvMediaPanel.java
+            /android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java
+            /android/java/org/chromium/chrome/browser/tv/TvMediaSeekInterval.java
+            /android/java/org/chromium/chrome/browser/tv/TvMediaStatus.java
+            /android/java/org/chromium/chrome/browser/tv/presentation/BUILD.gn
+            /third_party/android_deps/BUILD.gn
+            /tools/download_jlibtorrent_android.py
+            /tools/tv-tests/validate_torrent_integration.py
+            /DEPS
+          sparse-checkout-cone-mode: false
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -51,6 +71,11 @@ jobs:
         uses: gradle/gradle-build-action@v3
         with:
           gradle-version: "8.11.1"
+
+      - name: Validate Chromium GN and DEPS integration contracts
+        run: |
+          python3 -m py_compile tools/download_jlibtorrent_android.py
+          python3 tools/tv-tests/validate_torrent_integration.py
 
       - name: Assemble Android torrent engine AAR
         run: gradle -p torrent-engine :torrent-engine:assembleRelease --no-daemon
