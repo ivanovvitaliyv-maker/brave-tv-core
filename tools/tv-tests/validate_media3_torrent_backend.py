@@ -14,7 +14,8 @@ engine = read("android/java/org/chromium/chrome/browser/tv/torrent/JlibtorrentTo
 source = read("android/java/org/chromium/chrome/browser/tv/torrent/TvTorrentStreamSource.java")
 flow = read("android/java/org/chromium/chrome/browser/tv/TvTorrentFlow.java")
 proton = read("android/java/org/chromium/chrome/browser/tv/torrent/ProtonVpnAppIntegration.java")
-manifest = read("android/java/AndroidManifest.xml")\nexternal_nav = read("android/java/org/chromium/chrome/browser/externalnav/BraveExternalNavigationHandler.java")
+manifest = read("android/java/AndroidManifest.xml")
+external_nav = read("android/java/org/chromium/chrome/browser/externalnav/BraveExternalNavigationHandler.java")
 player = read("android/java/org/chromium/chrome/browser/tv/TvVideoPlayerDialog.java")
 data_source = read("android/java/org/chromium/chrome/browser/tv/TvTorrentDataSource.java")
 
@@ -44,7 +45,8 @@ checks = {
     "VPN guard fails closed until user confirms Proton": "mUserConfirmedProtonConnection" in proton and "return false;" in proton,
     "Proton flow requires explicit provider confirmation": "Proton is connected" in flow and "confirmProtonConnection()" in flow,
     "Proton flow provides app and system settings handoff": "openProtonVpn(mActivity)" in flow and "openAndroidVpnSettings(mActivity)" in flow,
-    "TV magnet links enter the Proton-protected torrent flow": "TvTorrentFlow.open(activity, originalUrl)" in external_nav and "TvMagnetUri.parse(originalUrl)" in external_nav and "params.hasUserGesture()" in external_nav and "params.isIncognito()" in external_nav,\n    "manifest declares Proton package visibility": 'android:name="ch.protonvpn.android"' in manifest,
+    "TV magnet links enter the Proton-protected torrent flow": "TvTorrentFlow.open(activity, originalUrl)" in external_nav and "TvMagnetUri.parse(originalUrl)" in external_nav and "params.hasUserGesture()" in external_nav and "params.isIncognito()" in external_nav,
+    "manifest declares Proton package visibility": 'android:name="ch.protonvpn.android"' in manifest,
     "no privileged secure-settings or device-owner bypass": "READ_SECURE_SETTINGS" not in proton and "DevicePolicyManager" not in proton,
     "DataSource maps Media3 positions to random access": "mSource.readAt(mPosition" in data_source,
 }
