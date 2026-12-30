@@ -25,7 +25,7 @@ public final class TvMagnetUriContractTest {
         rejectsMalformedEscapesAndControlCharacters();
         rejectsFragments();
         boundsInputAndDisplayName();
-        System.out.println("8 magnet URI contract tests passed.");
+        System.out.println("12 magnet URI contract tests passed.");
     }
 
     private static void parsesHexHashAndEncodedName() {
@@ -76,7 +76,7 @@ public final class TvMagnetUriContractTest {
         check(TvMagnetUri.parse("https://example.com/video") == null,
                 "HTTP URL must not parse as a magnet");
         check(TvMagnetUri.parse("magnet:?dn=NoHash") == null,
-                "magnet without BTIH must be rejected");
+                "magnet without a supported exact topic must be rejected");
         check(TvMagnetUri.parse(null) == null, "null input must be rejected");
     }
 
