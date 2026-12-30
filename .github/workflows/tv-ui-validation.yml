@@ -21,6 +21,8 @@ on:
       - "android/java/org/chromium/chrome/browser/tv/TvMediaPanel.java"
       - "android/java/org/chromium/chrome/browser/tv/TvMediaStatus.java"
       - "android/java/org/chromium/chrome/browser/tv/TvMediaSeekSettings.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvStreamServer.java"
+      - "tools/tv-tests/TvStreamServerContractTest.java"
       - "tools/tv-tests/TvMediaStatusContractTest.java"
       - "tools/tv-tests/TvMediaSeekSettingsContractTest.java"
       - "tools/tv-tests/TvMagnetUriContractTest.java"
@@ -102,8 +104,20 @@ jobs:
           mkdir -p "$classes"
           javac -Xlint:all -Werror -d "$classes" \
             android/java/org/chromium/chrome/browser/tv/TvMediaSeekSettings.java \
+            android/java/org/chromium/chrome/browser/tv/TvStreamServer.java \
             tools/tv-tests/TvMediaSeekSettingsContractTest.java
           java -ea -cp "$classes" TvMediaSeekSettingsContractTest
+
+      - name: Run loopback video byte-range contract tests on the host JVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          classes="$RUNNER_TEMP/tv-stream-classes"
+          mkdir -p "$classes"
+          javac -Xlint:all -Werror -d "$classes" \
+            android/java/org/chromium/chrome/browser/tv/TvStreamServer.java \
+            tools/tv-tests/TvStreamServerContractTest.java
+          java -ea -cp "$classes" TvStreamServerContractTest
 
       - name: Validate Android XML and TV branding contracts
         shell: bash
