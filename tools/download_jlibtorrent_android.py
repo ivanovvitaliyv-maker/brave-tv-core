@@ -25,7 +25,8 @@ AAR = ROOT / "third_party/android_deps/libs/com_frostwire_jlibtorrent_android" /
     f"jlibtorrent-android-{VERSION}.aar"
 )
 INFO = AAR.parent / "frostwire_jlibtorrent_android.info"
-AAR_TOOL = ROOT / "build/android/gyp/aar.py"
+# brave-core is checked out as src/brave inside the full Chromium workspace.
+AAR_TOOL = ROOT.parent / "build/android/gyp/aar.py"
 
 
 def digest(path):
