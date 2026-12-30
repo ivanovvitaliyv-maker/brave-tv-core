@@ -3,6 +3,7 @@ plugins {
 }
 
 android {
+    sourceSets.getByName("main").java.srcDir("../../android/java/org/chromium/chrome/browser/tv/torrent")
     namespace = "org.chromium.chrome.browser.tv.torrent"
     compileSdk = 36
 
