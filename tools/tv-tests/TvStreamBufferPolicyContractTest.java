@@ -23,6 +23,14 @@ public final class TvStreamBufferPolicyContractTest {
                 "start at exactly 2:30 buffered");
         check(!TvStreamBufferPolicy.shouldStartPlayback(149_999L),
                 "do not start before 2:30");
+        check(TvStreamBufferPolicy.shouldStartPlayback(60_000L, 60_000L),
+                "a fully buffered one-minute movie must not wait for 2:30");
+        check(!TvStreamBufferPolicy.shouldStartPlayback(59_999L, 60_000L),
+                "short movie waits until its full duration is buffered");
+        check(TvStreamBufferPolicy.isFullyBuffered(60_000L, 60_000L),
+                "fully buffered movie is recognized");
+        check(!TvStreamBufferPolicy.isFullyBuffered(59_999L, 60_000L),
+                "partially buffered movie is not treated as complete");
         check(!TvStreamBufferPolicy.shouldShowLowBufferIndicator(false, 120_000L),
                 "hourglass stays hidden at two minutes");
         check(TvStreamBufferPolicy.shouldShowLowBufferIndicator(false, 119_999L),
@@ -35,6 +43,6 @@ public final class TvStreamBufferPolicyContractTest {
                 "buffer duration is measured ahead of playhead");
         check(TvStreamBufferPolicy.bufferedAheadMs(-1L, 0L) == 0L,
                 "unknown buffered position is safe");
-        System.out.println("TV stream buffer policy: 12 assertions passed.");
+        System.out.println("TV stream buffer policy: 16 assertions passed.");
     }
 }
