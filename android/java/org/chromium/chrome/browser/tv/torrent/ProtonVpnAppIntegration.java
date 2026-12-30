@@ -63,7 +63,6 @@ public final class ProtonVpnAppIntegration implements JlibtorrentTorrentEngine.N
         return getActiveVpnNetwork() != null;
     }
 
-    @Nullable
     private Network getActiveVpnNetwork() {
         if (mConnectivityManager == null) return null;
         try {
