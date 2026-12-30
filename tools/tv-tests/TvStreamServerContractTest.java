@@ -27,7 +27,7 @@ public final class TvStreamServerContractTest {
 
     private static HttpURLConnection connect(String url, String method, String range)
             throws Exception {
-        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        HttpURLConnection connection = (HttpURLConnection) java.net.URI.create(url).toURL().openConnection();
         connection.setRequestMethod(method);
         connection.setConnectTimeout(2000);
         connection.setReadTimeout(2000);
