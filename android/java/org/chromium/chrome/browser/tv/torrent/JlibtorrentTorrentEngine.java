@@ -192,7 +192,11 @@ public final class JlibtorrentTorrentEngine implements TvTorrentStreamSource.Ver
                 if (!mVpnBlocked) publishStatus();
             }, 1, 1, TimeUnit.SECONDS);
             mMonitor.schedule(() -> {
-                if (!mClosed && mFiles == null) postError("Timed out resolving torrent metadata.");
+                if (!mClosed && mFiles == null) {
+                    postError("Timed out resolving torrent metadata.");
+                    try { mEngine.execute(this::stopSession); }
+                    catch (java.util.concurrent.RejectedExecutionException ignored) {}
+                }
             }, METADATA_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (IOException | RuntimeException exception) {
             postError("Unable to start torrent engine: " + safeMessage(exception));
@@ -223,6 +227,7 @@ public final class JlibtorrentTorrentEngine implements TvTorrentStreamSource.Ver
             }
             if (videos.isEmpty()) {
                 postError("No supported video files were found in this torrent.");
+                stopSession();
                 return;
             }
             mVideoFiles = Collections.unmodifiableList(videos);
