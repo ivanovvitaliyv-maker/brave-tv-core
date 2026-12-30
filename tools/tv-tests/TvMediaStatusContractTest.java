@@ -22,6 +22,8 @@ public final class TvMediaStatusContractTest {
                 "empty metadata should have a neutral fallback");
         check(TvMediaStatus.formatMetadata("x".repeat(300), "", "", "", "Web media").length() == 120,
                 "page-provided title must be bounded");
+        check("Torrent".equals(TvMediaStatus.sanitizeLabel("Torrent\\nName", "Fallback")),
+                "untrusted torrent names must be reduced to a safe single-line label");
     }
 
     private static void positionIsProjectedAndBounded() {
