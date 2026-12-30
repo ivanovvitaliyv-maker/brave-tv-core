@@ -11,6 +11,15 @@ group("android_deps") {
   ]
 }
 
+android_aar_prebuilt("frostwire_jlibtorrent_android_java") {
+  aar_path =
+      "libs/com_frostwire_jlibtorrent_android/jlibtorrent-android-2.1.3.5.aar"
+  info_path =
+      "libs/com_frostwire_jlibtorrent_android/frostwire_jlibtorrent_android.info"
+  extract_native_libraries = true
+  ignore_manifest = true
+}
+
 android_aar_prebuilt("google_play_services_safetynet_java") {
   aar_path = "libs/com_google_android_gms_play_services_safetynet/play-services-safetynet-15.0.1.aar"
   info_path = "libs/com_google_android_gms_play_services_safetynet/com_google_android_gms_play_services_safetynet.info"
