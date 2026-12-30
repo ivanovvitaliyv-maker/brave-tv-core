@@ -76,7 +76,3 @@ jobs:
             android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java \
             tools/tv-tests/TvMagnetUriContractTest.java
           java -ea -cp "$classes" TvMagnetUriContractTest
-          javac -Xlint:all -Werror -d "$classes" \
-            android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java \
-            tools/tv-tests/TvMagnetUriContractTest.java
-          java -ea -cp "$classes" TvMagnetUriContractTest
