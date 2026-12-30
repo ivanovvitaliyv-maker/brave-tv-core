@@ -46,7 +46,7 @@ optional restrained blur. It must remain legible behind the player surface and a
 - Use minimal Material 3 surfaces, clear focus indication, large enough TV hit targets, and
   restrained motion. Avoid dense toolbars and stacked dialogs.
 - Seek interval remains selectable: 10, 30, or 60 seconds; default 10 seconds.
-- The poster and loading indicator must not intercept remote input or steal playback focus.
+- The poster and loading indicator must not intercept remote input or steal playback focus.\n\n## Poster-only Ken Burns motion\n\n- Apply a slow 20-second, linear, auto-reversing Ken Burns movement to the poster image only.\n- Scale gently from 100% to a maximum of 108%, with horizontal travel capped at 1.5% of the playback area width.\n- Keep the dark scrim stationary; the centred loading indicator belongs to the player layer and must remain stationary.\n- Run only during initial movie preparation or active buffering. Stop and reset immediately when playback resumes, an error is shown, artwork is cleared, or the view detaches.\n- Never animate, transform, tint, or otherwise modify the video surface.\n- Do not animate when no poster is available; retain the plain dark background and normal loading indicator.
 
 ## Implementation boundary and current status
 
@@ -60,7 +60,7 @@ panel is not a substitute for that player.
 
 - Matching basename artwork wins over conventional fallback artwork.
 - Unrelated image files are ignored and parent directories are not searched.
-- High-resolution artwork is sampled down for the TV display without stretching.
+- High-resolution artwork is sampled down for the TV display without stretching.\n- Ken Burns motion is applied to the poster only, never the video.\n- Motion runs only while loading/buffering and stops on resume, error, poster removal, or detach.\n- Zoom and pan remain within the tested bounds; spinner and scrim remain stationary.
 - Artwork remains visible during initial prepare and rebuffer.
 - One small spinner is centred, appears only after the rebuffer debounce, and disappears on resume.
 - No spinner text or extra buffering chrome appears.
