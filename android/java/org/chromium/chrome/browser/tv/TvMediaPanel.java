@@ -113,11 +113,11 @@ final class TvMediaPanel {
                 () -> seek(TvMediaSeekInterval.toMillis(mSeekIntervalSeconds)));
         mSeekInterval =
                 mPanel.addItem(
-                        seekIntervalLabel(mSeekIntervalSeconds), 0, this::showSeekPicker);
+                        seekIntervalLabel(mSeekIntervalSeconds), 1001, this::showSeekPicker);
         mStopTorrent =
                 mTorrentStatus.isEmpty()
                         ? null
-                        : mPanel.addItem("Stop torrent", 0, onStopTorrent);
+                        : mPanel.addItem("Stop torrent", 1002, onStopTorrent);
         mControls = mPanel.addAction(R.string.brave_tv_controls, true, onClose);
         updatePositionLabel();
         // Registration immediately replays cached state, so build the buttons first.
