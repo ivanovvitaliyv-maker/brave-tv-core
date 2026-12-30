@@ -37,9 +37,9 @@ public final class TvMagnetUriContractTest {
         check(trackers != null && trackers.getTrackers().size() == 2,
                 "only supported tracker schemes without credentials");
 
-        String base32 = "AEBAGBAFAYDQQCIKBMGA2DQPCAIREEYUCULBOGI";
+        String base32 = "AERUKZ4JVPG66AJDIVTYTK6N54ASGRLH";
         TvMagnetUri encoded = TvMagnetUri.parse("magnet:?xt=urn:btih:" + base32);
-        check(encoded != null && encoded.getInfoHash().length() == 40,
+        check(encoded != null && hash.equals(encoded.getInfoHash()),
                 "32-character base32 infohash");
 
         rejects(null, "null input");
