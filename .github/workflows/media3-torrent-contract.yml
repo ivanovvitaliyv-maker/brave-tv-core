@@ -9,6 +9,11 @@ on:
       - tv-development
     paths:
       - "android/java/org/chromium/chrome/browser/tv/torrent/**"
+      - "android/brave_java_sources.gni"
+      - "third_party/android_deps/BUILD.gn"
+      - "tools/download_jlibtorrent_android.py"
+      - "DEPS"
+      - "torrent-engine/**"
       - "android/java/org/chromium/chrome/browser/tv/TvStreamServer.java"
       - "tools/tv-tests/TvTorrentStreamSourceContractTest.java"
       - ".github/workflows/media3-torrent-contract.yml"
@@ -24,7 +29,17 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "17"
+      - name: Install Android 36 SDK platform
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - name: Set up Gradle
+        uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: "8.11.1"
+      - name: Compile jlibtorrent backend as Android library
+        run: gradle -p torrent-engine :torrent-engine:assembleRelease --no-daemon
       - name: Compile the production source adapter and run contract tests
         shell: bash
         run: |
