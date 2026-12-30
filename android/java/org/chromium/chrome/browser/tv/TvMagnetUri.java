@@ -6,51 +6,80 @@
 package org.chromium.chrome.browser.tv;
 
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
 
 /**
- * Validates the BitTorrent identity portion of a magnet URI without contacting a tracker or peer.
+ * Bounded, dependency-free parser for BitTorrent magnet identities and safe display metadata.
  *
- * <p>This is an input boundary only. It deliberately does not implement torrent networking,
- * metadata fetching, storage, or playback.
+ * <p>Only BTIH and SHA-256 BTMH exact topics are accepted. Duplicate equivalent topics are
+ * harmless; malformed supported topics or conflicting identities are rejected before the torrent
+ * engine sees the link.
  */
 public final class TvMagnetUri {
     private static final int MAX_URI_LENGTH = 8192;
     private static final int MAX_DISPLAY_NAME_CODE_POINTS = 256;
-    private static final String BTIH_PREFIX = "urn:btih:";
+    private static final int MAX_TRACKERS = 8;
+    private static final int MAX_TRACKER_LENGTH = 2048;
 
-    /** Immutable, validated magnet identity. The info hash is always 40 lowercase hex digits. */
+    public enum HashType {
+        BTIH,
+        BTMH
+    }
+
+    /** Immutable magnet identity after canonicalization and metadata sanitization. */
     public static final class ParsedLink {
+        private final HashType mHashType;
+        private final String mExactTopic;
         private final String mInfoHashHex;
         private final String mDisplayName;
+        private final List<String> mTrackers;
 
-        private ParsedLink(String infoHashHex, String displayName) {
+        private ParsedLink(
+                HashType hashType,
+                String exactTopic,
+                String infoHashHex,
+                String displayName,
+                List<String> trackers) {
+            mHashType = hashType;
+            mExactTopic = exactTopic;
             mInfoHashHex = infoHashHex;
             mDisplayName = displayName;
+            mTrackers = Collections.unmodifiableList(new ArrayList<>(trackers));
         }
 
+        public HashType getHashType() {
+            return mHashType;
+        }
+
+        /** Returns the canonical URN suitable for a sanitized magnet URI. */
+        public String getExactTopic() {
+            return mExactTopic;
+        }
+
+        /** Returns normalized 40-digit BTIH hex, or null for a BTMH identity. */
         public String getInfoHashHex() {
             return mInfoHashHex;
         }
 
-        /** May be empty when the magnet URI does not provide a display name. */
         public String getDisplayName() {
             return mDisplayName;
+        }
+
+        /** Returns at most eight validated HTTP(S) or UDP tracker URIs. */
+        public List<String> getTrackers() {
+            return mTrackers;
         }
     }
 
     private TvMagnetUri() {}
 
-    /**
-     * Parses a magnet URI containing exactly one distinct valid BitTorrent v1 info hash.
-     *
-     * <p>Both 40-character hexadecimal and 32-character Base32 BTIH encodings are accepted.
-     * Duplicate encodings of the same hash are harmless. Invalid or conflicting BTIH values
-     * cause rejection. Other extension parameters are ignored and never acted upon here.
-     *
-     * @return the parsed identity, or {@code null} if the input is not a valid supported magnet
-     */
+    /** Returns null for malformed, unsupported, conflicting or out-of-policy input. */
     public static ParsedLink parse(String input) {
         if (input == null || input.isEmpty() || input.length() > MAX_URI_LENGTH) return null;
         for (int i = 0; i < input.length(); i++) {
@@ -60,22 +89,21 @@ public final class TvMagnetUri {
         final URI uri;
         try {
             uri = new URI(input);
-        } catch (java.net.URISyntaxException exception) {
+        } catch (URISyntaxException exception) {
             return null;
         }
-        if (!"magnet".equalsIgnoreCase(uri.getScheme())) return null;
-        // Magnet URIs are opaque URIs in java.net.URI; their query-like parameters live in
-        // the scheme-specific part rather than URI.getRawQuery().
-        String schemeSpecificPart = uri.getRawSchemeSpecificPart();
-        if (schemeSpecificPart == null
-                || !schemeSpecificPart.startsWith("?")
+        if (!"magnet".equalsIgnoreCase(uri.getScheme())
                 || uri.getRawFragment() != null) return null;
-        String rawQuery = schemeSpecificPart.substring(1);
+        String schemeSpecificPart = uri.getRawSchemeSpecificPart();
+        if (schemeSpecificPart == null || !schemeSpecificPart.startsWith("?")) return null;
 
-        String infoHash = null;
+        HashType hashType = null;
+        String exactTopic = null;
+        String infoHashHex = null;
         String displayName = "";
-        boolean foundBtih = false;
+        List<String> trackers = new ArrayList<>();
         try {
+            String rawQuery = schemeSpecificPart.substring(1);
             for (String pair : rawQuery.split("&", -1)) {
                 if (pair.isEmpty()) continue;
                 int separator = pair.indexOf('=');
@@ -84,35 +112,70 @@ public final class TvMagnetUri {
                 String key = decode(rawKey);
                 String value = decode(rawValue);
 
-                if ("xt".equalsIgnoreCase(key)
-                        && value.regionMatches(true, 0, BTIH_PREFIX, 0, BTIH_PREFIX.length())) {
-                    String candidate = normalizeInfoHash(value.substring(BTIH_PREFIX.length()));
-                    if (candidate == null) return null;
-                    if (foundBtih && !infoHash.equals(candidate)) return null;
-                    infoHash = candidate;
-                    foundBtih = true;
+                if ("xt".equalsIgnoreCase(key)) {
+                    Topic topic = parseSupportedTopic(value);
+                    if (topic != null) {
+                        if (hashType != null && !exactTopic.equals(topic.exactTopic)) return null;
+                        hashType = topic.type;
+                        exactTopic = topic.exactTopic;
+                        infoHashHex = topic.infoHashHex;
+                    } else if (isRecognizedTopic(value)) {
+                        // Never ignore a malformed BTIH/BTMH identity and let the engine choose
+                        // a different interpretation of the same magnet.
+                        return null;
+                    }
                 } else if ("dn".equalsIgnoreCase(key) && displayName.isEmpty()) {
                     displayName = sanitizeDisplayName(value);
+                } else if ("tr".equalsIgnoreCase(key) && trackers.size() < MAX_TRACKERS) {
+                    String tracker = validateTracker(value);
+                    if (tracker != null && !trackers.contains(tracker)) trackers.add(tracker);
                 }
             }
         } catch (IllegalArgumentException exception) {
             return null;
         }
 
-        if (!foundBtih) return null;
-        return new ParsedLink(infoHash, displayName);
+        if (hashType == null || exactTopic == null) return null;
+        return new ParsedLink(hashType, exactTopic, infoHashHex, displayName, trackers);
     }
 
-    private static String decode(String value) {
-        return URLDecoder.decode(value, StandardCharsets.UTF_8);
+    private static boolean isRecognizedTopic(String value) {
+        return value.regionMatches(true, 0, "urn:btih:", 0, 9)
+                || value.regionMatches(true, 0, "urn:btmh:", 0, 9);
     }
 
-    private static String normalizeInfoHash(String value) {
+    private static final class Topic {
+        final HashType type;
+        final String exactTopic;
+        final String infoHashHex;
+
+        Topic(HashType type, String exactTopic, String infoHashHex) {
+            this.type = type;
+            this.exactTopic = exactTopic;
+            this.infoHashHex = infoHashHex;
+        }
+    }
+
+    private static Topic parseSupportedTopic(String value) {
+        if (value.regionMatches(true, 0, "urn:btih:", 0, 9)) {
+            String hash = normalizeBtih(value.substring(9));
+            return hash == null ? null : new Topic(HashType.BTIH, "urn:btih:" + hash, hash);
+        }
+        if (value.regionMatches(true, 0, "urn:btmh:", 0, 9)) {
+            String multihash = normalizeBtmh(value.substring(9));
+            return multihash == null
+                    ? null
+                    : new Topic(HashType.BTMH, "urn:btmh:" + multihash, null);
+        }
+        return null;
+    }
+
+    private static String normalizeBtih(String value) {
         if (value.length() == 40) {
             StringBuilder hex = new StringBuilder(40);
             for (int i = 0; i < value.length(); i++) {
                 char c = Character.toLowerCase(value.charAt(i));
-                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return null;
+                if (!isHexDigit(c)) return null;
                 hex.append(c);
             }
             return hex.toString();
@@ -142,10 +205,36 @@ public final class TvMagnetUri {
         return outputBytes == 20 && bits == 0 ? hex.toString() : null;
     }
 
+    private static String normalizeBtmh(String value) {
+        // Supported subset: sha2-256 multihash (0x12, 0x20, then 32 digest bytes).
+        if (value.length() != 68
+                || !value.regionMatches(true, 0, "1220", 0, 4)
+                || !isHex(value)) return null;
+        return value.toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean isHex(String value) {
+        for (int i = 0; i < value.length(); i++) {
+            if (!isHexDigit(value.charAt(i))) return false;
+        }
+        return true;
+    }
+
+    private static boolean isHexDigit(char value) {
+        return (value >= '0' && value <= '9')
+                || (value >= 'a' && value <= 'f')
+                || (value >= 'A' && value <= 'F');
+    }
+
+    private static String decode(String value) {
+        return URLDecoder.decode(value, StandardCharsets.UTF_8);
+    }
+
     private static String sanitizeDisplayName(String value) {
         StringBuilder result = new StringBuilder();
         int count = 0;
-        for (int offset = 0; offset < value.length() && count < MAX_DISPLAY_NAME_CODE_POINTS;) {
+        for (int offset = 0;
+                offset < value.length() && count < MAX_DISPLAY_NAME_CODE_POINTS;) {
             int codePoint = value.codePointAt(offset);
             offset += Character.charCount(codePoint);
             if (!Character.isISOControl(codePoint)) {
@@ -154,5 +243,20 @@ public final class TvMagnetUri {
             }
         }
         return result.toString().trim();
+    }
+
+    private static String validateTracker(String value) {
+        if (value.isEmpty() || value.length() > MAX_TRACKER_LENGTH) return null;
+        try {
+            URI uri = new URI(value);
+            String scheme = uri.getScheme();
+            if (scheme == null || uri.getHost() == null || uri.getUserInfo() != null
+                    || uri.getFragment() != null) return null;
+            if (!("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)
+                    || "udp".equalsIgnoreCase(scheme))) return null;
+            return uri.toASCIIString();
+        } catch (URISyntaxException exception) {
+            return null;
+        }
     }
 }
