@@ -19,7 +19,11 @@ external_nav = read("android/java/org/chromium/chrome/browser/externalnav/BraveE
 player = read("android/java/org/chromium/chrome/browser/tv/TvVideoPlayerDialog.java")
 data_source = read("android/java/org/chromium/chrome/browser/tv/TvTorrentDataSource.java")
 
+isolated_build = read("torrent-engine/torrent-engine/build.gradle.kts")
+stream_shim = read("torrent-engine/torrent-engine/src/main/java/org/chromium/chrome/browser/tv/TvStreamServer.java")
+
 checks = {
+    "isolated Gradle target excludes unrelated Chromium TV sources": "../../android/java/org/chromium/chrome/browser/tv/torrent" in isolated_build and "../../android/java/org/chromium/chrome/browser/tv\")" not in isolated_build and "StreamSource extends AutoCloseable" in stream_shim,
     "backend implements verified random-access reader": "implements TvTorrentStreamSource.VerifiedReader" in engine,
     "backend exposes pause and resume": "TvTorrentStreamSource.PausableReader" in engine and "void pause()" in engine and "void resume()" in engine,
     "metadata alert is handled": "AlertType.METADATA_RECEIVED" in engine and "metadataReady()" in engine,
