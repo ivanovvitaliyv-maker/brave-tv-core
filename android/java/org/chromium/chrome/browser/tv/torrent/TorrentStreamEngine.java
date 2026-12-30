@@ -395,6 +395,9 @@ public final class TorrentStreamEngine implements AutoCloseable {
                 handle.resetPieceDeadline(piece);
                 return bytes;
             }
+            if (mVpnLossReported) {
+                throw new IOException("VPN protection was lost; restart the torrent stream.");
+            }
             if (!mNetworkGuard.isVpnConnectedAndProtectingProcess()) {
                 handle.pause();
                 throw new IOException("VPN protection was lost.");
