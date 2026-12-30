@@ -76,8 +76,9 @@ dialog over the existing `BraveActivity`; it does not launch an external app or 
 - Embedded text tracks are supported by Media3; matching local `.srt` and `.vtt` sidecars are
   attached when a downloaded movie has one beside it.
 - Completed video downloads expose a `Play video` action in the TV Downloads panel and play
-  inside this dialog. The public `show()` API also accepts a `TvStreamServer` loopback URL, so the
-  future torrent file-selection flow can open the same in-app player without an architectural swap.
+  inside this dialog. The public `showTorrent()` API accepts a verified random-access source and attaches it directly to
+  Media3 through `TvTorrentDataSource`; Media3 byte-range opens and seeks map to the torrent
+  engine's random-access reads. The existing loopback bridge remains available to other consumers.
 
 The browser's existing web MediaSession panel remains separate from this dedicated movie player.
 The torrent engine and magnet-selection UI are not yet integrated, so magnet playback is not
@@ -111,6 +112,6 @@ claimed end-to-end. Full Chromium/Android build, APK and physical-device validat
   position, never the number of downloaded bytes. Unknown/negative buffer positions are treated
   as zero.
 - The torrent playback entry point accepts a torrent engine's verified random-access
-  TvStreamServer.StreamSource, owns the loopback server for the player lifetime, and feeds the
-  resulting URL into the same in-app Media3 player. The engine adapter must return only verified
-  pieces from readAt() and support concurrent range reads.
+  TvStreamServer.StreamSource and feeds it directly to Media3 through TvTorrentDataSource.
+  The engine adapter must return only verified pieces from readAt(), support concurrent range
+  reads, and release its session when close() is called.
