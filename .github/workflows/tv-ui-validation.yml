@@ -22,8 +22,10 @@ on:
       - "android/java/org/chromium/chrome/browser/tv/TvMediaStatus.java"
       - "android/java/org/chromium/chrome/browser/tv/TvMediaSeekSettings.java"
       - "android/java/org/chromium/chrome/browser/tv/TvStreamServer.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvPosterResolver.java"
       - "android/brave_java_sources.gni"
       - "tools/tv-tests/TvStreamServerContractTest.java"
+      - "tools/tv-tests/TvPosterResolverContractTest.java"
       - "tools/tv-tests/TvMediaStatusContractTest.java"
       - "tools/tv-tests/TvMediaSeekSettingsContractTest.java"
       - "tools/tv-tests/TvMagnetUriContractTest.java"
@@ -55,6 +57,7 @@ jobs:
             android/java/org/chromium/chrome/browser/tv/TvMediaStatus.java
             android/java/org/chromium/chrome/browser/tv/TvMediaSeekSettings.java
             android/java/org/chromium/chrome/browser/tv/TvStreamServer.java
+            android/java/org/chromium/chrome/browser/tv/TvPosterResolver.java
             android/brave_java_sources.gni
             android/javatests/org/chromium/chrome/browser/tv/TvPresentationTest.java
             tools/tv-tests
@@ -121,6 +124,17 @@ jobs:
             tools/tv-tests/TvStreamServerContractTest.java
           java -ea -cp "$classes" TvStreamServerContractTest
 
+      - name: Run movie poster sidecar discovery contract tests on the host JVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          classes="$RUNNER_TEMP/tv-poster-classes"
+          mkdir -p "$classes"
+          javac -Xlint:all -Werror -d "$classes" \
+            android/java/org/chromium/chrome/browser/tv/TvPosterResolver.java \
+            tools/tv-tests/TvPosterResolverContractTest.java
+          java -ea -cp "$classes" TvPosterResolverContractTest
+
       - name: Validate Android XML and TV branding contracts
         shell: bash
         run: |
@@ -176,7 +190,7 @@ jobs:
 
           brave_sources = pathlib.Path("android/brave_java_sources.gni").read_text()
           for source in ("TvMagnetUri.java", "TvMediaSeekSettings.java",
-                         "TvMediaStatus.java", "TvStreamServer.java"):
+                         "TvMediaStatus.java", "TvStreamServer.java", "TvPosterResolver.java"):
               assert source in brave_sources, f"TV helper is missing from Brave Android target: {source}"
 
           presentation = (root / "org/chromium/chrome/browser/tv/presentation/TvPresentation.kt").read_text()
