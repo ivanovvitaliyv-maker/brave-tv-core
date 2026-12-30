@@ -12,7 +12,7 @@ def read(path):
 
 engine = read("android/java/org/chromium/chrome/browser/tv/torrent/JlibtorrentTorrentEngine.java")
 source = read("android/java/org/chromium/chrome/browser/tv/torrent/TvTorrentStreamSource.java")
-flow = read("android/java/org/chromium/chrome/browser/tv/TvTorrentFlow.java")
+flow = read("android/java/org/chromium/chrome/browser/tv/TvTorrentFlow.java")\nproton = read("android/java/org/chromium/chrome/browser/tv/torrent/ProtonVpnAppIntegration.java")\nmanifest = read("android/java/AndroidManifest.xml")
 player = read("android/java/org/chromium/chrome/browser/tv/TvVideoPlayerDialog.java")
 data_source = read("android/java/org/chromium/chrome/browser/tv/TvTorrentDataSource.java")
 
@@ -36,6 +36,14 @@ checks = {
     "Media3 source delegates pause/resume": "PausableReader" in source and "pauseTorrentSource()" in player and "resumeTorrentSource()" in player,
     "no competing HTTP playback server in backend": "ServerSocket" not in engine and "HttpServer" not in engine,
     "no Proton implementation is committed in engine": "Proton" not in engine and "vpn-core-internal" not in engine,
+    "Proton app integration uses the official package": 'PROTON_PACKAGE = "ch.protonvpn.android"' in proton,
+    "Proton app can be launched by the integration": "getLaunchIntentForPackage(PROTON_PACKAGE)" in proton,
+    "VPN guard checks the process default network": "getActiveNetwork()" in proton and "TRANSPORT_VPN" in proton,
+    "VPN guard fails closed until user confirms Proton": "mUserConfirmedProtonConnection" in proton and "return false;" in proton,
+    "Proton flow requires explicit provider confirmation": "Proton is connected" in flow and "confirmProtonConnection()" in flow,
+    "Proton flow provides app and system settings handoff": "openProtonVpn(mActivity)" in flow and "openAndroidVpnSettings(mActivity)" in flow,
+    "manifest declares Proton package visibility": 'android:name="ch.protonvpn.android"' in manifest,
+    "no privileged secure-settings or device-owner bypass": "READ_SECURE_SETTINGS" not in proton and "DevicePolicyManager" not in proton,
     "DataSource maps Media3 positions to random access": "mSource.readAt(mPosition" in data_source,
 }
 
