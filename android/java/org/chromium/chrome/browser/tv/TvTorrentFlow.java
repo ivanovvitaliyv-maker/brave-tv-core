@@ -11,7 +11,8 @@ import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleEventObserver;
 
 import org.chromium.chrome.browser.app.BraveActivity;
-import org.chromium.chrome.browser.tv.torrent.JlibtorrentTorrentEngine;\nimport org.chromium.chrome.browser.tv.torrent.ProtonVpnAppIntegration;
+import org.chromium.chrome.browser.tv.torrent.JlibtorrentTorrentEngine;
+import org.chromium.chrome.browser.tv.torrent.ProtonVpnAppIntegration;
 import org.chromium.chrome.browser.tv.torrent.TvTorrentStreamSource;
 
 import java.util.List;
@@ -27,7 +28,9 @@ public final class TvTorrentFlow implements AutoCloseable {
     private final BraveActivity mActivity;
     private final JlibtorrentTorrentEngine.NetworkGuard mNetworkGuard;
     private final String mMagnetUri;
-    private @Nullable JlibtorrentTorrentEngine mEngine;\n    private @Nullable ProtonVpnAppIntegration mProtonIntegration;\n    private boolean mAwaitingProtonReturn;
+    private @Nullable JlibtorrentTorrentEngine mEngine;
+    private @Nullable ProtonVpnAppIntegration mProtonIntegration;
+    private boolean mAwaitingProtonReturn;
     private @Nullable AlertDialog mDialog;
     private @Nullable JlibtorrentTorrentEngine.VideoFile mSelected;
     private boolean mClosed;
