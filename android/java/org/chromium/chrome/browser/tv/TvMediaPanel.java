@@ -5,6 +5,9 @@
 
 package org.chromium.chrome.browser.tv;
 
+import android.content.SharedPreferences;
+import android.os.SystemClock;
+
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 
@@ -20,6 +23,8 @@ import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.media_session.mojom.MediaSession.SuspendType;
 import org.chromium.media_session.mojom.MediaSessionAction;
+import org.chromium.services.media_session.MediaMetadata;
+import org.chromium.services.media_session.MediaPosition;
 
 import java.util.Set;
 
@@ -32,14 +37,21 @@ final class TvMediaPanel {
     private final @Nullable MediaSessionObserver mObserver;
     private final TvBrowserPanel mPanel;
     private final Runnable mOnClose;
+    private final TvPresentation.Description mTrackInfo;
+    private final TvPresentation.Description mPositionInfo;
     private final TvPresentation.Action mPlayPause;
     private final TvPresentation.Action mBackward;
     private final TvPresentation.Action mForward;
+    private final TvPresentation.Action mSeekInterval;
+    private @Nullable TvPresentation.Action mStopTorrent;
     private final TvPresentation.Action mControls;
     private @Nullable AlertDialog mDialog;
     private Set<Integer> mActions = Set.of();
     private boolean mControllable;
     private boolean mSuspended;
+    private String mPositionLabel = "Position unavailable";
+    private String mTorrentStatus = "";
+    private int mSeekIntervalSeconds;
     private boolean mDestroyed;
     private final TabObserver mTabObserver =
             new TabObserver() {
@@ -65,11 +77,23 @@ final class TvMediaPanel {
                 }
             };
 
-    TvMediaPanel(BraveActivity activity, Tab tab, WebContents contents, Runnable onClose) {
+    TvMediaPanel(
+            BraveActivity activity,
+            Tab tab,
+            WebContents contents,
+            String torrentStatus,
+            Runnable onStopTorrent,
+            Runnable onClose) {
         mActivity = activity;
         mTab = tab;
         mWebContents = contents;
         mOnClose = onClose;
+        mTorrentStatus = torrentStatus == null ? "" : torrentStatus;
+        SharedPreferences preferences =
+                activity.getSharedPreferences("brave_tv_media", android.content.Context.MODE_PRIVATE);
+        mSeekIntervalSeconds =
+                TvMediaSeekInterval.normalize(
+                        preferences.getInt("seek_interval_seconds", TvMediaSeekInterval.DEFAULT_SECONDS));
         mSession = MediaSession.fromWebContents(contents);
         mControllable = mSession != null && mSession.isControllable();
         mPanel =
@@ -78,10 +102,24 @@ final class TvMediaPanel {
                         activity.getString(R.string.brave_tv_playback),
                         activity.getString(R.string.brave_tv_playback_description),
                         R.string.brave_tv_play);
+        mTrackInfo = mPanel.addDescription("Web media", true);
+        mPositionInfo = mPanel.addDescription("Position unavailable", false);
         mPlayPause = mPanel.addAction(R.string.brave_tv_play, mControllable, this::togglePlayback);
-        mBackward = mPanel.addAction(R.string.brave_tv_seek_backward, false, () -> seek(-10000));
-        mForward = mPanel.addAction(R.string.brave_tv_seek_forward, false, () -> seek(10000));
+        mBackward = mPanel.addAction(
+                R.string.brave_tv_seek_backward, false,
+                () -> seek(-TvMediaSeekInterval.toMillis(mSeekIntervalSeconds)));
+        mForward = mPanel.addAction(
+                R.string.brave_tv_seek_forward, false,
+                () -> seek(TvMediaSeekInterval.toMillis(mSeekIntervalSeconds)));
+        mSeekInterval =
+                mPanel.addItem(
+                        seekIntervalLabel(mSeekIntervalSeconds), 1001, this::showSeekPicker);
+        mStopTorrent =
+                mTorrentStatus.isEmpty()
+                        ? null
+                        : mPanel.addItem("Stop torrent", 1002, onStopTorrent);
         mControls = mPanel.addAction(R.string.brave_tv_controls, true, onClose);
+        updatePositionLabel();
         // Registration immediately replays cached state, so build the buttons first.
         mObserver =
                 mSession == null
@@ -93,6 +131,32 @@ final class TvMediaPanel {
                                 mControllable = controllable;
                                 mSuspended = suspended;
                                 updateButtons();
+                            }
+
+                            @Override
+                            public void mediaSessionMetadataChanged(@Nullable MediaMetadata metadata) {
+                                if (!isUsable()) return;
+                                mTrackInfo.setText(
+                                        TvMediaStatus.formatMetadata(
+                                                metadata == null ? null : metadata.getTitle(),
+                                                metadata == null ? null : metadata.getArtist(),
+                                                metadata == null ? null : metadata.getAlbum(),
+                                                metadata == null ? null : metadata.getSourceTitle()));
+                            }
+
+                            @Override
+                            public void mediaSessionPositionChanged(@Nullable MediaPosition position) {
+                                if (!isUsable()) return;
+                                mPositionLabel =
+                                        position == null
+                                                ? "Position unavailable"
+                                                : TvMediaStatus.formatPosition(
+                                                        position.getDuration(),
+                                                        position.getPosition(),
+                                                        position.getPlaybackRate(),
+                                                        position.getLastUpdatedTime(),
+                                                        SystemClock.elapsedRealtime());
+                                updatePositionLabel();
                             }
 
                             @Override
@@ -130,6 +194,57 @@ final class TvMediaPanel {
         mTab.removeObserver(mTabObserver);
         if (mDialog != null) mDialog.dismiss();
         mDialog = null;
+    }
+
+    /** Adds live torrent download status to the same compact playback readout. */
+    public void setTorrentStatus(String status) {
+        if (!isUsable()) return;
+        mTorrentStatus = status == null ? "" : status;
+        if (mStopTorrent != null) mStopTorrent.setEnabled(!mTorrentStatus.isEmpty());
+        updatePositionLabel();
+    }
+
+    private void updatePositionLabel() {
+        String label = mPositionLabel;
+        if (!mTorrentStatus.isEmpty()) label += " · " + mTorrentStatus;
+        mPositionInfo.setText(label);
+    }
+
+    private static String seekIntervalLabel(int seconds) {
+        return "Seek interval · " + seconds + "s";
+    }
+
+    private void showSeekPicker() {
+        if (!isUsable()) return;
+        if (mDialog != null) {
+            mDialog.dismiss();
+            mDialog = null;
+        }
+        TvBrowserPanel picker =
+                new TvBrowserPanel(
+                        mActivity, "Seek interval", "Choose how far each skip moves",
+                        R.string.brave_tv_play);
+        for (int seconds : TvMediaSeekInterval.OPTIONS_SECONDS) {
+            String label = (seconds == mSeekIntervalSeconds ? "✓  " : "") + seconds + " seconds";
+            picker.addItem(label, seconds, () -> setSeekInterval(seconds));
+        }
+        mDialog = picker.show(this::show);
+    }
+
+    private void setSeekInterval(int seconds) {
+        if (!isUsable()) return;
+        mSeekIntervalSeconds = TvMediaSeekInterval.normalize(seconds);
+        mActivity.getSharedPreferences(
+                        "brave_tv_media", android.content.Context.MODE_PRIVATE)
+                .edit()
+                .putInt("seek_interval_seconds", mSeekIntervalSeconds)
+                .apply();
+        mSeekInterval.setLabel(seekIntervalLabel(mSeekIntervalSeconds));
+        if (mDialog != null) {
+            mDialog.dismiss();
+            mDialog = null;
+        }
+        show();
     }
 
     private boolean canSeek(int action) {
