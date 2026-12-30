@@ -28,8 +28,8 @@ resource_root = ET.fromstring(resources)
 resource_names = {node.attrib["name"] for node in resource_root.findall("string")}
 resource_refs = set(
     re.findall(
-        r"R\\.string\\.(brave_tv_(?:magnet|torrent|media)_[A-Za-z0-9_]+)",
-        controls + "\\n" + media,
+        r"R\.string\.(brave_tv_(?:magnet|torrent|media)_[A-Za-z0-9_]+)",
+        controls + "\n" + media,
     )
 )
 
