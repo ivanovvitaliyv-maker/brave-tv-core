@@ -10,6 +10,7 @@ on:
   pull_request:
     branches:
       - tv-development
+      - feature/tv-magnet-uri-foundation
     paths:
       - "android/java/AndroidManifest.xml"
       - "android/java/res/values-television/**"
