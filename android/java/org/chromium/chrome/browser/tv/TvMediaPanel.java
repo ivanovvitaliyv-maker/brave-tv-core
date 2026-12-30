@@ -48,6 +48,8 @@ final class TvMediaPanel {
     private Set<Integer> mActions = Set.of();
     private boolean mControllable;
     private boolean mSuspended;
+    private String mPositionLabel = "Position unavailable";
+    private String mTorrentStatus = "";
     private int mSeekIntervalSeconds;
     private boolean mDestroyed;
     private final TabObserver mTabObserver =
@@ -132,7 +134,7 @@ final class TvMediaPanel {
                             @Override
                             public void mediaSessionPositionChanged(@Nullable MediaPosition position) {
                                 if (!isUsable()) return;
-                                mPositionInfo.setText(
+                                mPositionLabel =
                                         position == null
                                                 ? "Position unavailable"
                                                 : TvMediaStatus.formatPosition(
@@ -140,7 +142,8 @@ final class TvMediaPanel {
                                                         position.getPosition(),
                                                         position.getPlaybackRate(),
                                                         position.getLastUpdatedTime(),
-                                                        SystemClock.elapsedRealtime()));
+                                                        SystemClock.elapsedRealtime());
+                                updatePositionLabel();
                             }
 
                             @Override
@@ -178,6 +181,19 @@ final class TvMediaPanel {
         mTab.removeObserver(mTabObserver);
         if (mDialog != null) mDialog.dismiss();
         mDialog = null;
+    }
+
+    /** Adds live torrent download status to the same compact playback readout. */
+    public void setTorrentStatus(String status) {
+        if (!isUsable()) return;
+        mTorrentStatus = status == null ? "" : status;
+        updatePositionLabel();
+    }
+
+    private void updatePositionLabel() {
+        String label = mPositionLabel;
+        if (!mTorrentStatus.isEmpty()) label += " · " + mTorrentStatus;
+        mPositionInfo.setText(label);
     }
 
     private static String seekIntervalLabel(int seconds) {
