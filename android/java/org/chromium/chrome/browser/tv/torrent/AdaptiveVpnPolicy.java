@@ -10,14 +10,14 @@ package org.chromium.chrome.browser.tv.torrent;
  *
  * <p>Playback starts first. If a tunnel is active, the controller requests that it be brought
  * down. Download throughput is then sampled once per second. Three consecutive samples below
- * 50 KiB/s request that the tunnel be brought up. Once requested, the policy never switches it
+ * 50 KB/s request that the tunnel be brought up. Once requested, the policy never switches it
  * back off during the same playback session.
  *
  * <p>This class deliberately has no Android, UI, provider, or networking dependencies so the
  * transition policy can be tested on the host JVM.
  */
 public final class AdaptiveVpnPolicy {
-    public static final long LOW_SPEED_THRESHOLD_BYTES_PER_SECOND = 50L * 1024L;
+    public static final long LOW_SPEED_THRESHOLD_BYTES_PER_SECOND = 50_000L;
     public static final int LOW_SPEED_SAMPLES_REQUIRED = 3;
 
     public enum Action {
