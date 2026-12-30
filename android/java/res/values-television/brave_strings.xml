@@ -25,8 +25,8 @@
     <string name="brave_tv_magnet_unsupported">This magnet link is not supported.</string>
     <string name="brave_tv_torrent_title_fallback">Torrent video</string>
     <string name="brave_tv_torrent_p2p_consent">BitTorrent may upload pieces from this device to other peers. Only stream content you have permission to access.</string>
-    <string name="brave_tv_torrent_vpn_active">Proton VPN protection is active.</string>
-    <string name="brave_tv_torrent_vpn_required">A connected Proton VPN tunnel is required before any torrent traffic.</string>
+    <string name="brave_tv_torrent_vpn_active">VPN protection is active.</string>
+    <string name="brave_tv_torrent_vpn_required">Connect your VPN before starting a torrent stream.</string>
     <string name="brave_tv_torrent_start_action">Start stream</string>
     <string name="brave_tv_torrent_start_title">Start torrent stream</string>
     <string name="brave_tv_torrent_start_subtitle">Private, VPN-protected playback</string>
