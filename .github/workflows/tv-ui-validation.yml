@@ -12,6 +12,7 @@ on:
       - "android/java/AndroidManifest.xml"
       - "android/java/res/values-television/**"
       - "android/java/res/drawable-television-v26/**"
+      - "android/java/res/drawable-television-v33/**"
       - "android/java/brave-res/drawable/brave_tv_*.xml"
       - "android/java/org/chromium/chrome/browser/tv/presentation/TvPresentation.kt"
       - "android/java/org/chromium/chrome/browser/tv/TvRemoteInput.java"
@@ -34,6 +35,7 @@ jobs:
             android/java/AndroidManifest.xml
             android/java/res/values-television
             android/java/res/drawable-television-v26
+            android/java/res/drawable-television-v33
             android/java/brave-res/drawable
             android/java/org/chromium/chrome/browser/tv/presentation/TvPresentation.kt
             android/java/org/chromium/chrome/browser/tv/TvRemoteInput.java
@@ -82,7 +84,11 @@ jobs:
           launcher = ET.parse(files[0]).getroot()
           assert launcher.find("background") is not None
           assert launcher.find("foreground") is not None
-          assert launcher.find("monochrome") is not None
+          assert launcher.find("monochrome") is None, "API 26-32 icon must not require API 33 monochrome support"
+          modern_launcher = ET.parse(root / "res/drawable-television-v33/ic_launcher.xml").getroot()
+          assert modern_launcher.find("background") is not None
+          assert modern_launcher.find("foreground") is not None
+          assert modern_launcher.find("monochrome") is not None
 
           banner = ET.parse(files[5]).getroot()
           assert banner.attrib["{http://schemas.android.com/apk/res/android}width"] == "160dp"
@@ -143,12 +149,13 @@ jobs:
           aapt2="$(find "$sdk_root/build-tools" -type f -name aapt2 | sort -V | tail -n 1)"
           test -x "$aapt2"
           res="$RUNNER_TEMP/brave-tv-res"
-          mkdir -p "$res/drawable" "$res/drawable-television-v26" "$res/values-television"
+          mkdir -p "$res/drawable" "$res/drawable-television-v26" "$res/drawable-television-v33" "$res/values-television"
           cp android/java/brave-res/drawable/brave_tv_logo.xml "$res/drawable/"
           cp android/java/brave-res/drawable/brave_tv_logo_monochrome.xml "$res/drawable/"
           cp android/java/brave-res/drawable/brave_tv_icon.xml "$res/drawable/"
           cp android/java/brave-res/drawable/brave_tv_banner.xml "$res/drawable/"
           cp android/java/res/drawable-television-v26/ic_launcher.xml "$res/drawable-television-v26/"
+          cp android/java/res/drawable-television-v33/ic_launcher.xml "$res/drawable-television-v33/"
           cp android/java/res/values-television/brave_strings.xml "$res/values-television/"
           "$aapt2" compile --dir "$res" -o "$RUNNER_TEMP/brave-tv-resources.zip"
           echo "aapt2 compiled the Brave TV adaptive icon, banner and TV strings."
