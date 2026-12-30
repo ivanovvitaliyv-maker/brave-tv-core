@@ -173,6 +173,21 @@ public final class TorrentStreamEngine implements AutoCloseable {
             // The session uses libtorrent's piece picker. We do not enable sequential download:
             // range requests drive piece deadlines for both initial playback and later seeks.
             mSession.download(magnetUri, downloadDirectory, TorrentFlags.AUTO_MANAGED);
+            postStatus(new Status("Resolving magnet link", 0f, 0, 0));
+            mStatusExecutor.scheduleAtFixedRate(
+                    () -> {
+                        if (mClosed) return;
+                        if (!mNetworkGuard.isVpnConnectedAndProtectingProcess()) {
+                            TorrentHandle active = mHandle;
+                            if (active != null && active.isValid()) active.pause();
+                            postError("VPN protection was lost; torrent traffic has been paused.");
+                        } else {
+                            publishStatus();
+                        }
+                    },
+                    1,
+                    1,
+                    TimeUnit.SECONDS);
         } catch (RuntimeException exception) {
             postError("Unable to start torrent engine: " + safeMessage(exception));
             stopSession();
@@ -406,10 +421,14 @@ public final class TorrentStreamEngine implements AutoCloseable {
                             status.progress(),
                             status.downloadRate(),
                             status.numPeers());
-            Listener listener = mListener;
-            if (listener != null) mMain.post(() -> listener.onStatus(value));
+            postStatus(value);
         } catch (RuntimeException ignored) {
         }
+    }
+
+    private void postStatus(Status status) {
+        Listener listener = mListener;
+        if (listener != null) mMain.post(() -> listener.onStatus(status));
     }
 
     private void postStreamReady(String url) {
