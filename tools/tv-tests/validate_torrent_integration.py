@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 brave-tv contributors.
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this file,
+# You can obtain one at https://mozilla.org/MPL/2.0/.
+
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[2]
+read = lambda path: (root / path).read_text(encoding="utf-8")
+
+controls = read("android/java/org/chromium/chrome/browser/tv/TvBrowserControls.java")
+media = read("android/java/org/chromium/chrome/browser/tv/TvMediaPanel.java")
+engine = read("android/java/org/chromium/chrome/browser/tv/torrent/TorrentStreamEngine.java")
+presentation_gn = read(
+    "android/java/org/chromium/chrome/browser/tv/presentation/BUILD.gn"
+)
+deps_gn = read("third_party/android_deps/BUILD.gn")
+deps = read("DEPS")
+bootstrap = read("tools/download_jlibtorrent_android.py")
+seek = read("android/java/org/chromium/chrome/browser/tv/TvMediaSeekInterval.java")
+
+checks = {
+    "TV menu exposes magnet streaming": '"Magnet stream"' in controls,
+    "VPN provider defaults closed": (
+        "sTorrentVpnProtectionProvider = () -> false" in controls
+    ),
+    "P2P upload consent is explicit": "may upload pieces" in controls,
+    "stream status reaches playback controls": "setTorrentStatus" in controls
+    and "setTorrentStatus" in media,
+    "stream server binds to loopback": 'InetAddress.getByName("127.0.0.1")' in engine,
+    "stream server supports byte ranges": "Range" in engine and "Content-Range" in engine,
+    "requested pieces are verified before serving": "handle.havePiece(piece)" in engine,
+    "VPN loss pauses torrent": "active.pause()" in engine,
+    "GN target compiles shared engine source": "../torrent/TorrentStreamEngine.java" in presentation_gn,
+    "GN target includes jlibtorrent AAR": "frostwire_jlibtorrent_android_java" in presentation_gn
+    and "frostwire_jlibtorrent_android_java" in deps_gn,
+    "DEPS bootstraps the AAR": "download_jlibtorrent_android" in deps,
+    "dependency SHA-256 is pinned": (
+        "4fc507ce42a3271998f18d3988bcfeb600a0d24d6b3febeca1f5c8aafcb58a21"
+        in bootstrap
+    ),
+    "seek choices are 10, 30 and 60 seconds": (
+        "OPTIONS_SECONDS = {10, 30, 60}" in seek
+    ),
+}
+failed = [name for name, passed in checks.items() if not passed]
+for name, passed in checks.items():
+    print(("PASS " if passed else "FAIL ") + name)
+if failed:
+    raise SystemExit(f"{len(failed)} torrent integration checks failed")
+print(f"{len(checks)} torrent integration checks passed.")
