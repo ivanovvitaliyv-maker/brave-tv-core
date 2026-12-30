@@ -1,4 +1,10 @@
-<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n\n<queries>\n    <package android:name="ch.protonvpn.android" />\n</queries>\n\n{% if base_manifest is defined %}
+<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+<queries>
+    <package android:name="ch.protonvpn.android" />
+</queries>
+
+{% if base_manifest is defined %}
 <!-- Preserve Chromium's Emoji2 startup removal in the chrome feature module. -->
 <provider android:name="androidx.startup.InitializationProvider" tools:node="remove" />
 {% endif %}
