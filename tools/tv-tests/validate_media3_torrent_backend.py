@@ -48,7 +48,7 @@ checks = {
     "Proton flow provides app and system settings handoff": "openProtonVpn(mActivity)" in flow and "openAndroidVpnSettings(mActivity)" in flow,
     "TV magnet links enter the Proton-protected torrent flow": "TvTorrentFlow.open(activity, originalUrl)" in external_nav and "TvMagnetUri.parse(originalUrl)" in external_nav and "params.hasUserGesture()" in external_nav and "params.isIncognito()" in external_nav,
     "rejected TV magnet links cannot fall through to external torrent apps": "if (!params.isMainFrame() || !params.hasUserGesture() || params.isIncognito())" in external_nav and "return OverrideUrlLoadingResult.forExternalIntent();" in external_nav,
-    "unsupported TV magnet links cannot fall through to external torrent apps": "if (!params.isMainFrame() || !params.hasUserGesture() || params.isIncognito())" in external_nav and "return OverrideUrlLoadingResult.forNoOverride();" in external_nav,
+    "malformed TV magnet links are consumed instead of handed to another app": "if (TvMagnetUri.parse(originalUrl) == null)" in external_nav and "return OverrideUrlLoadingResult.forExternalIntent();" in external_nav,
     "manifest declares Proton package visibility": 'android:name="ch.protonvpn.android"' in manifest,
     "no privileged secure-settings or device-owner bypass": "READ_SECURE_SETTINGS" not in proton and "DevicePolicyManager" not in proton,
     "DataSource maps Media3 positions to random access": "mSource.readAt(mPosition" in data_source,
