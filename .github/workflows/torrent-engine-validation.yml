@@ -2,7 +2,7 @@ name: Brave TV torrent engine validation
 
 on:
   pull_request:
-    branches: [tv-development, feature/tv-magnet-uri-foundation]
+    branches: [tv-development, feature/tv-media-magnet-intake]
     paths:
       - "torrent-engine/**"
       - "android/java/org/chromium/chrome/browser/tv/**"
@@ -12,7 +12,7 @@ on:
       - "DEPS"
       - ".github/workflows/torrent-engine-validation.yml"
   push:
-    branches: [feature/torrent-stream-tv-controls]
+    branches: [feature/torrent-stream-tv-controls-v2]
     paths:
       - "torrent-engine/**"
       - "android/java/org/chromium/chrome/browser/tv/torrent/**"
@@ -21,6 +21,10 @@ on:
       - "android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java"
       - "android/java/org/chromium/chrome/browser/tv/TvMediaSeekInterval.java"
       - "android/java/org/chromium/chrome/browser/tv/TvMediaStatus.java"
+      - "android/java/res/values-television/brave_strings.xml"
+      - "tools/tv-tests/TvMediaStatusContractTest.java"
+      - "tools/tv-tests/TvMediaSeekIntervalContractTest.java"
+      - "tools/tv-tests/TvMagnetUriContractTest.java"
       - "android/java/org/chromium/chrome/browser/tv/presentation/BUILD.gn"
       - "third_party/android_deps/BUILD.gn"
       - "tools/download_jlibtorrent_android.py"
@@ -48,10 +52,14 @@ jobs:
             /android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java
             /android/java/org/chromium/chrome/browser/tv/TvMediaSeekInterval.java
             /android/java/org/chromium/chrome/browser/tv/TvMediaStatus.java
+            /android/java/res/values-television/brave_strings.xml
             /android/java/org/chromium/chrome/browser/tv/presentation/BUILD.gn
             /third_party/android_deps/BUILD.gn
             /tools/download_jlibtorrent_android.py
             /tools/tv-tests/validate_torrent_integration.py
+            /tools/tv-tests/TvMediaStatusContractTest.java
+            /tools/tv-tests/TvMediaSeekIntervalContractTest.java
+            /tools/tv-tests/TvMagnetUriContractTest.java
             /DEPS
           sparse-checkout-cone-mode: false
 
