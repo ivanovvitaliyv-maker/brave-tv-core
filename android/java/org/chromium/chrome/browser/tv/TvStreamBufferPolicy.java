@@ -5,7 +5,9 @@
 
 package org.chromium.chrome.browser.tv;
 
-/** Time-based buffering thresholds shared by the TV player and torrent stream adapter. */
+/** Time-based buffering thresholds shared by the TV player and torrent stream adapter.
+ * All values describe media time ahead of the playback head, not downloaded byte counts.
+ */
 public final class TvStreamBufferPolicy {
     public static final long INITIAL_START_BUFFER_MS = 150_000L;
     public static final long TARGET_BUFFER_MS = 300_000L;
