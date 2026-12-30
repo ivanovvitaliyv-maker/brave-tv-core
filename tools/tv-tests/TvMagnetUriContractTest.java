@@ -52,8 +52,10 @@ public final class TvMagnetUriContractTest {
                 + "ffffffffffffffffffffffffffffffffffffffff", "conflicting infohashes");
         rejects("magnet:?xt=urn:btih:" + hash + "#fragment", "fragment rejected");
         rejects("magnet:?xt=urn:btih:" + hash + "&dn=%ZZ", "malformed percent escape");
-        rejects("magnet:?xt=urn:btih:" + hash + "&tr=javascript%3Aalert(1)",
-                "unsafe tracker scheme");
+        TvMagnetUri unsafeTracker = TvMagnetUri.parse(
+                "magnet:?xt=urn:btih:" + hash + "&tr=javascript%3Aalert(1)");
+        check(unsafeTracker != null && unsafeTracker.getTrackers().isEmpty(),
+                "unsafe tracker is discarded without rejecting valid content");
         rejects("magnet:?xt=urn:btih:" + hash + "&tr=https%3A%2F%2Fuser%3Apw%40tracker.example",
                 "tracker credentials rejected");
         rejects("magnet:?xt=urn:btih:" + hash + "&tr=https%3A%2F%2Ftracker.example%2Fannounce#x",
