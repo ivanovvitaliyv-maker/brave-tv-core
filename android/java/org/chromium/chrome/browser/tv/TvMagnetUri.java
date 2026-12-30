@@ -90,6 +90,41 @@ public final class TvMagnetUri {
         return new TvMagnetUri(hashType, exactTopic, displayName, trackers);
     }
 
+    /**
+     * Rebuilds a canonical magnet URI from validated fields only. Unknown query parameters from
+     * the pasted URI are deliberately discarded before the torrent engine receives it.
+     */
+    public String toCanonicalMagnetUri() {
+        StringBuilder result = new StringBuilder("magnet:?xt=").append(encodeQueryValue(mExactTopic));
+        if (!mDisplayName.isEmpty()) {
+            result.append("&dn=").append(encodeQueryValue(mDisplayName));
+        }
+        for (String tracker : mTrackers) {
+            result.append("&tr=").append(encodeQueryValue(tracker));
+        }
+        return result.toString();
+    }
+
+    private static String encodeQueryValue(String value) {
+        byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+        StringBuilder encoded = new StringBuilder(bytes.length);
+        final char[] hex = "0123456789ABCDEF".toCharArray();
+        for (byte item : bytes) {
+            int valueByte = item & 0xff;
+            boolean unreserved = (valueByte >= 'a' && valueByte <= 'z')
+                    || (valueByte >= 'A' && valueByte <= 'Z')
+                    || (valueByte >= '0' && valueByte <= '9')
+                    || valueByte == '-' || valueByte == '_' || valueByte == '.'
+                    || valueByte == '~';
+            if (unreserved) {
+                encoded.append((char) valueByte);
+            } else {
+                encoded.append('%').append(hex[valueByte >>> 4]).append(hex[valueByte & 0x0f]);
+            }
+        }
+        return encoded.toString();
+    }
+
     public HashType getHashType() {
         return mHashType;
     }
