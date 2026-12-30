@@ -36,15 +36,16 @@ public class BraveExternalNavigationHandler extends ExternalNavigationHandler {
     public OverrideUrlLoadingResult shouldOverrideUrlLoading(ExternalNavigationParams params) {
         String originalUrl = params.getUrl().getSpec();
         if (originalUrl.regionMatches(true, 0, "magnet:", 0, 7)
-                && params.isMainFrame()
-                && params.hasUserGesture()
-                && !params.isIncognito()
                 && ContextUtils.activityFromContext(mNavigationDelegate.getContext())
                         instanceof BraveActivity activity
                 && activity.isTelevision()) {
-            // A TV magnet link is handled in-app; never hand it to an unrelated torrent player.
+            // TV magnet links must never fall through to another installed torrent application.
+            // Only a valid, main-frame, user-initiated link in a regular tab may start our flow.
+            if (!params.isMainFrame() || !params.hasUserGesture() || params.isIncognito()) {
+                return OverrideUrlLoadingResult.forNoOverride();
+            }
             if (TvMagnetUri.parse(originalUrl) == null) {
-                return OverrideUrlLoadingResult.forExternalIntent();
+                return OverrideUrlLoadingResult.forNoOverride();
             }
             TvTorrentFlow.open(activity, originalUrl);
             return OverrideUrlLoadingResult.forExternalIntent();
