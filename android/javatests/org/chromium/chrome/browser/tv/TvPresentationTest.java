@@ -87,11 +87,11 @@ public class TvPresentationTest {
 
     @Test
     @MediumTest
-    public void rheniumLauncherMarkScalesWithSystemIconBounds() {
+    public void braveTvLauncherMarkScalesWithSystemIconBounds() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    assertEquals("Rhenium", mActivity.getString(R.string.brave_tv_launcher));
-                    assertEquals("Rhenium", mActivity.getString(R.string.brave_tv_home_brand));
+                    assertEquals("Brave TV", mActivity.getString(R.string.brave_tv_launcher));
+                    assertEquals("Brave TV", mActivity.getString(R.string.brave_tv_home_brand));
                     Drawable icon = mActivity.getDrawable(R.drawable.ic_launcher);
                     assertTrue(icon instanceof AdaptiveIconDrawable);
                     float previousRatio = 0;
@@ -103,7 +103,7 @@ public class TvPresentationTest {
                         Rect ink = new Rect(size, size, 0, 0);
                         for (int y = 0; y < size; y++) {
                             for (int x = 0; x < size; x++) {
-                                // Exclude the forest background and core from the colored mark.
+                                // Measure the mint foreground independently of the dark icon background.
                                 if (Color.green(bitmap.getPixel(x, y)) > 90) {
                                     ink.left = Math.min(ink.left, x);
                                     ink.top = Math.min(ink.top, y);
