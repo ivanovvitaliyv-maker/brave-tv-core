@@ -229,6 +229,12 @@ hooks = [
                'src/brave/third_party/ast-grep/ast-grep-win']
   },
   {
+    # Fetches a checksum-pinned jlibtorrent AAR and generates Chromium metadata.
+    'name': 'download_jlibtorrent_android',
+    'pattern': '.',
+    'action': ['python3', 'tools/download_jlibtorrent_android.py'],
+  },
+  {
     'name': 'download_node',
     'pattern': '.',
     'action': ['vpython3',

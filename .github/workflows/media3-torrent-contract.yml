@@ -1,0 +1,78 @@
+name: Media3 torrent source contract
+
+on:
+  push:
+    branches:
+      - feature/media3-native-torrent-engine
+      - feature/proton-vpn-app-integration
+      - feature/proton-vpn-tv-entrypoint-v2
+  pull_request:
+    branches:
+      - tv-development
+      - feature/media3-native-torrent-engine
+    paths:
+      - "android/java/org/chromium/chrome/browser/tv/torrent/**"
+      - "android/brave_java_sources.gni"
+      - "android/java/AndroidManifest.xml"
+      - "third_party/android_deps/BUILD.gn"
+      - "tools/download_jlibtorrent_android.py"
+      - "torrent-engine/torrent-engine/build.gradle.kts"
+      - "DEPS"
+      - "torrent-engine/**"
+      - "android/java/org/chromium/chrome/browser/tv/TvStreamServer.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvTorrentFlow.java"
+      - "android/java/org/chromium/chrome/browser/externalnav/BraveExternalNavigationHandler.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvBrowserControls.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvVideoPlayerDialog.java"
+      - "tools/tv-tests/TvTorrentStreamSourceContractTest.java"
+      - "tools/tv-tests/TvMagnetUriContractTest.java"
+      - "tools/tv-tests/validate_media3_torrent_backend.py"
+      - "docs/media3-native-torrent-engine.md"
+      - ".github/workflows/media3-torrent-contract.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verified-source-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android 36 SDK platform
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - name: Set up Gradle
+        uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: "8.11.1"
+      - name: Compile production jlibtorrent backend as Android library
+        run: |
+          set -euo pipefail
+          gradle -p torrent-engine :torrent-engine:assembleRelease --no-daemon
+          if ! find torrent-engine/torrent-engine/build -name JlibtorrentTorrentEngine.class -print -quit | grep -q .; then
+            echo "Production JlibtorrentTorrentEngine.java was not compiled (Gradle reported NO-SOURCE or source roots are wrong)."
+            exit 1
+          fi
+      - name: Validate Media3 torrent integration invariants
+        run: python3 tools/tv-tests/validate_media3_torrent_backend.py
+      - name: Compile the production source adapter and run contract tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          classes="$RUNNER_TEMP/torrent-source-classes"
+          mkdir -p "$classes"
+          javac -Xlint:all -Werror -d "$classes" \
+            android/java/org/chromium/chrome/browser/tv/TvStreamServer.java \
+            android/java/org/chromium/chrome/browser/tv/torrent/TvTorrentStreamSource.java \
+            tools/tv-tests/TvTorrentStreamSourceContractTest.java
+          java -ea -cp "$classes" TvTorrentStreamSourceContractTest
+          javac -Xlint:all -Werror -d "$classes" \
+            android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java \
+            tools/tv-tests/TvMagnetUriContractTest.java
+          java -ea -cp "$classes" TvMagnetUriContractTest

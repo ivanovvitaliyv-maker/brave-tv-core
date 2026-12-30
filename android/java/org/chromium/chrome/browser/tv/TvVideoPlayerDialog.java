@@ -44,6 +44,7 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource;
 import androidx.media3.exoplayer.analytics.AnalyticsListener;
 
 import org.chromium.chrome.browser.app.BraveActivity;
+import org.chromium.chrome.browser.tv.torrent.TvTorrentStreamSource;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -101,10 +102,12 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
             (source, event) -> {
                 if (event == Lifecycle.Event.ON_STOP && mPlayer != null) {
                     mResumeAfterLifecycleStart = mPlayer.isPlaying();
+                    pauseTorrentSource();
                     mPlayer.pause();
                 } else if (event == Lifecycle.Event.ON_START
                         && mResumeAfterLifecycleStart && mPlayer != null) {
                     mResumeAfterLifecycleStart = false;
+                    resumeTorrentSource();
                     mPlayer.play();
                 } else if (event == Lifecycle.Event.ON_DESTROY) {
                     dismissPlayer();
@@ -394,6 +397,9 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
                             mBufferIndicator.setVisibility(View.GONE);
                             mPoster.setLoading(false);
                             mErrorView.setVisibility(View.VISIBLE);
+                            if (mTorrentSource instanceof TvTorrentStreamSource) {
+                                ((TvTorrentStreamSource) mTorrentSource).pause();
+                            }
                             mPlayPause.setText("Retry");
                             showControls();
                         }
@@ -564,9 +570,22 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
         return null;
     }
 
+    private void pauseTorrentSource() {
+        if (mTorrentSource instanceof TvTorrentStreamSource) {
+            ((TvTorrentStreamSource) mTorrentSource).pause();
+        }
+    }
+
+    private void resumeTorrentSource() {
+        if (mTorrentSource instanceof TvTorrentStreamSource) {
+            ((TvTorrentStreamSource) mTorrentSource).resume();
+        }
+    }
+
     private void togglePlayback() {
         if (mPlayer == null || mClosed) return;
         if (mPlayer.getPlaybackState() == Player.STATE_IDLE) {
+            resumeTorrentSource();
             mPreparedOnce = false;
             mHasRenderedVideoFrame = false;
             mHasStartedPlayback = false;
@@ -578,12 +597,15 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
             mPlayer.prepare();
             mPlayPause.setText("Buffering");
         } else if (mPlayer.isPlaying()) {
+            pauseTorrentSource();
             mPlayer.pause();
         } else if (mPlayer.getPlaybackState() == Player.STATE_ENDED) {
+            resumeTorrentSource();
             mHasStartedPlayback = false;
             mPlayer.seekTo(0);
             mPlayPause.setText("Buffering");
         } else if (mHasStartedPlayback) {
+            resumeTorrentSource();
             mPlayer.play();
         } else {
             updateBufferState();
