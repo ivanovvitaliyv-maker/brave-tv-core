@@ -3,7 +3,8 @@ plugins {
 }
 
 android {
-    sourceSets.getByName("main").java.srcDir("../../android/java/org/chromium/chrome/browser/tv/torrent")
+    sourceSets.getByName("main").java.setSrcDirs(listOf("../../android/java/org/chromium/chrome/browser/tv"))
+    sourceSets.getByName("main").java.include("TvMagnetUri.java", "torrent/TorrentStreamEngine.java")
     namespace = "org.chromium.chrome.browser.tv.torrent"
     compileSdk = 36
 
