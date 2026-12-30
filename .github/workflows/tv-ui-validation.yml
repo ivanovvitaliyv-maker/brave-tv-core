@@ -7,6 +7,7 @@ on:
       - ui/material3-minimal-tv
       - feature/tv-magnet-uri-foundation
       - feature/tv-dedicated-media3-player
+      - feature/tv-stream-buffer-policy
   pull_request:
     branches:
       - tv-development
