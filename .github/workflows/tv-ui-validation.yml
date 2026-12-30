@@ -36,7 +36,6 @@ jobs:
             android/java/res/values-television
             android/java/res/drawable-television-v26
             android/java/res/drawable-television-v33
-            android/java/res/drawable-television-v33
             android/java/brave-res/drawable
             android/java/org/chromium/chrome/browser/tv/presentation/TvPresentation.kt
             android/java/org/chromium/chrome/browser/tv/TvRemoteInput.java
