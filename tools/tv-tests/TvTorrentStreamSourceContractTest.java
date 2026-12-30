@@ -74,6 +74,6 @@ public final class TvTorrentStreamSourceContractTest {
         try { new TvTorrentStreamSource(new FakeReader(new byte[0]), "video/mp4"); }
         catch (IOException expected) { emptyRejected = true; }
         check(emptyRejected, "empty selections are rejected");
-        System.out.println("Media3 torrent stream source contract: 12 assertions passed.");
+        System.out.println("Media3 torrent stream source contract: 14 assertions passed.");
     }
 }
