@@ -32,7 +32,7 @@ checks = {
     "P2P upload consent is explicit": "Agree and continue" in flow and "userAcceptedP2pSharing" in engine,
     "file picker requires a user choice": "Choose a video" in flow and ".setItems(labels" in flow,
     "torrent stream reaches existing Media3 player": "TvVideoPlayerDialog.showTorrent" in flow and "TvTorrentDataSource.Factory(mTorrentSource)" in player,
-    "Media3 source delegates pause/resume": "PausableReader" in source and "torrent.pause()" in player and "torrent.resume()" in player,
+    "Media3 source delegates pause/resume": "PausableReader" in source and "pauseTorrentSource()" in player and "resumeTorrentSource()" in player,
     "no competing HTTP playback server in backend": "ServerSocket" not in engine and "HttpServer" not in engine,
     "no Proton implementation is committed in engine": "Proton" not in engine and "vpn-core-internal" not in engine,
     "DataSource maps Media3 positions to random access": "mSource.readAt(mPosition" in data_source,
