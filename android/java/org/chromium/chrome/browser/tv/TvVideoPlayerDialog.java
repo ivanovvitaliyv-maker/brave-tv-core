@@ -297,7 +297,7 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
         return player;
     }
 
-    /** Opens a torrent-backed random-access source through the protected loopback bridge. */
+    /** Opens a torrent-backed random-access source directly through Media3. */
     public static TvVideoPlayerDialog showTorrent(
             BraveActivity activity, TvStreamServer.StreamSource source, String displayName,
             @Nullable File posterFile, String title) {
@@ -479,11 +479,7 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
         if (!subtitles.isEmpty()) builder.setSubtitleConfigurations(subtitles);
         if (mTorrentSource != null) {
             String mimeType = mTorrentSource.mimeType();
-            if (mimeType != null && mimeType.matches("[A-Za-z0-9!#        if (!subtitles.isEmpty()) builder.setSubtitleConfigurations(subtitles);
-        return builder.build();
-^_.+-]+/[A-Za-z0-9!#        if (!subtitles.isEmpty()) builder.setSubtitleConfigurations(subtitles);
-        return builder.build();
-^_.+-]+")) {
+            if (mimeType != null && mimeType.matches("[A-Za-z0-9.+-]+/[A-Za-z0-9.+-]+")) {
                 builder.setMimeType(mimeType);
             }
         }
