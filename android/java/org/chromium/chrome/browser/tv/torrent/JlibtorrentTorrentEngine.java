@@ -103,6 +103,7 @@ public final class JlibtorrentTorrentEngine implements TvTorrentStreamSource.Ver
     private volatile int mSelectedIndex = -1;
     private volatile long mSelectedSize;
     private volatile FileChannel mFileChannel;
+    private volatile File mSelectedFile;
 
     private SessionManager mSession;
     private TorrentInfo mTorrentInfo;
@@ -256,13 +257,11 @@ public final class JlibtorrentTorrentEngine implements TvTorrentStreamSource.Ver
             if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
                 throw new IOException("Cannot create selected file directory.");
             }
-            // libtorrent owns the contents; this creates the sparse destination without filling it.
-            try (RandomAccessFile sparse = new RandomAccessFile(target, "rw")) {
-                sparse.setLength(selected.sizeBytes);
-            }
+            // libtorrent owns file creation and writes. Do not preallocate or expose sparse zeroes.
             FileChannel previous = mFileChannel;
+            mFileChannel = null;
             if (previous != null) previous.close();
-            mFileChannel = new RandomAccessFile(target, "r").getChannel();
+            mSelectedFile = target;
             mSelectedIndex = fileIndex;
             mSelectedSize = selected.sizeBytes;
             mPaused = false;
@@ -378,11 +377,18 @@ public final class JlibtorrentTorrentEngine implements TvTorrentStreamSource.Ver
             if (bytes <= 0) throw new IOException("Invalid torrent piece mapping.");
             if (handle.havePiece(piece)) {
                 handle.resetPieceDeadline(piece);
-                ByteBuffer destination = ByteBuffer.wrap(buffer, offset, bytes);
-                int count = channel.read(destination, position);
-                if (count > 0) return count;
-                // Piece verification may precede the final disk flush. Retry rather than exposing
-                // sparse-file zeroes or claiming EOF.
+                File selectedFile = mSelectedFile;
+                if (selectedFile != null && selectedFile.isFile()
+                        && selectedFile.length() >= position + bytes) {
+                    if (channel == null || !channel.isOpen()) {
+                        channel = new RandomAccessFile(selectedFile, "r").getChannel();
+                        mFileChannel = channel;
+                    }
+                    ByteBuffer destination = ByteBuffer.wrap(buffer, offset, bytes);
+                    int count = channel.read(destination, position);
+                    if (count > 0) return count;
+                }
+                // Retry until libtorrent's verified piece has reached the selected file on disk.
             } else {
                 // A zero deadline promotes this exact piece ahead of sequential background work.
                 handle.setPieceDeadline(piece, 0);
@@ -483,6 +489,7 @@ public final class JlibtorrentTorrentEngine implements TvTorrentStreamSource.Ver
                 FileChannel channel = mFileChannel;
                 mFileChannel = null;
                 if (channel != null) channel.close();
+                mSelectedFile = null;
             } catch (IOException ignored) {
             }
             stopSession();
