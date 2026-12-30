@@ -1,0 +1,38 @@
+name: Media3 torrent source contract
+
+on:
+  push:
+    branches:
+      - feature/media3-native-torrent-engine
+  pull_request:
+    branches:
+      - tv-development
+    paths:
+      - "android/java/org/chromium/chrome/browser/tv/torrent/**"
+      - "android/java/org/chromium/chrome/browser/tv/TvStreamServer.java"
+      - "tools/tv-tests/TvTorrentStreamSourceContractTest.java"
+      - ".github/workflows/media3-torrent-contract.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verified-source-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Compile the production source adapter and run contract tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          classes="$RUNNER_TEMP/torrent-source-classes"
+          mkdir -p "$classes"
+          javac -Xlint:all -Werror -d "$classes" \
+            android/java/org/chromium/chrome/browser/tv/TvStreamServer.java \
+            android/java/org/chromium/chrome/browser/tv/torrent/TvTorrentStreamSource.java \
+            tools/tv-tests/TvTorrentStreamSourceContractTest.java
+          java -ea -cp "$classes" TvTorrentStreamSourceContractTest
