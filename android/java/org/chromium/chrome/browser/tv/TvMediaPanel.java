@@ -99,6 +99,7 @@ final class TvMediaPanel {
         mForward = mPanel.addAction(R.string.brave_tv_seek_forward, false, () -> seek(TvMediaSeekSettings.toMillis(mSeekSeconds)));
         mSeekSettings = mPanel.addItem(
                 TvMediaSeekSettings.label(mSeekSeconds), 0, this::showSeekIntervalDialog);
+        updateSeekLabels();
         mControls = mPanel.addAction(R.string.brave_tv_controls, true, onClose);
         // Registration immediately replays cached state, so build the buttons first.
         mObserver =
@@ -175,6 +176,12 @@ final class TvMediaPanel {
         mDialog = null;
     }
 
+    private void updateSeekLabels() {
+        mBackward.setLabel("Back " + mSeekSeconds + "s");
+        mForward.setLabel("Forward " + mSeekSeconds + "s");
+        mSeekSettings.setLabel(TvMediaSeekSettings.label(mSeekSeconds));
+    }
+
     private void showSeekIntervalDialog() {
         if (!isUsable()) return;
         new AlertDialog.Builder(mActivity)
@@ -185,7 +192,7 @@ final class TvMediaPanel {
                         (dialog, which) -> {
                             mSeekSeconds = TvMediaSeekSettings.secondsForOption(which);
                             mPreferences.edit().putInt("seek_interval_seconds", mSeekSeconds).apply();
-                            mSeekSettings.setLabel(TvMediaSeekSettings.label(mSeekSeconds));
+                            updateSeekLabels();
                             dialog.dismiss();
                         })
                 .setNegativeButton("Cancel", null)
