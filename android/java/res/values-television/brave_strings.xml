@@ -45,5 +45,7 @@
     <string name="brave_tv_torrent_error_no_video">No supported video file was found in this torrent.</string>
     <string name="brave_tv_torrent_error_file_path">Torrent file path is not valid.</string>
     <string name="brave_tv_torrent_error_server">Local video server stopped.</string>
+    <string name="brave_tv_torrent_error_metadata_timeout">Could not resolve torrent metadata. Check the link and try again.</string>
+    <string name="brave_tv_torrent_error_piece_timeout">The requested video segment did not arrive. Try again or choose another source.</string>
     <string name="brave_tv_torrent_error_vpn">VPN protection was lost. Torrent traffic has been paused.</string>
 </resources>
