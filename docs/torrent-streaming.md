@@ -13,7 +13,7 @@
 
 ## Dependency
 
-The engine uses FrostWire jlibtorrent Android AAR 2.1.3.5. The Maven/GitHub artifact is pinned by SHA-256 in tools/download_jlibtorrent_android.py; the DEPS hook downloads it and generates the Chromium AAR metadata file before GN generation.
+The engine uses FrostWire jlibtorrent Android AAR 2.1.3.5. The Maven/GitHub artifact is pinned by SHA-256 in tools/download_jlibtorrent_android.py; the DEPS hook downloads it and generates the Chromium AAR metadata file before GN generation. The separate CI wrapper AAR is a compile-validation artifact, not a standalone installable package; the Chromium GN target resolves the pinned jlibtorrent AAR and its native libraries separately.
 
 The jlibtorrent Java wrapper is MIT licensed. The bundled native libtorrent component retains its upstream BSD-3-Clause licensing. Keep both notices in any distributed third-party notices.
 
