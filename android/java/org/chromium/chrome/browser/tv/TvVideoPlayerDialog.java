@@ -585,6 +585,7 @@ public final class TvVideoPlayerDialog implements AutoCloseable {
     private void togglePlayback() {
         if (mPlayer == null || mClosed) return;
         if (mPlayer.getPlaybackState() == Player.STATE_IDLE) {
+            resumeTorrentSource();
             mPreparedOnce = false;
             mHasRenderedVideoFrame = false;
             mHasStartedPlayback = false;
