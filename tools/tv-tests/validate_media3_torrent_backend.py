@@ -12,7 +12,9 @@ def read(path):
 
 engine = read("android/java/org/chromium/chrome/browser/tv/torrent/JlibtorrentTorrentEngine.java")
 source = read("android/java/org/chromium/chrome/browser/tv/torrent/TvTorrentStreamSource.java")
-flow = read("android/java/org/chromium/chrome/browser/tv/TvTorrentFlow.java")\nproton = read("android/java/org/chromium/chrome/browser/tv/torrent/ProtonVpnAppIntegration.java")\nmanifest = read("android/java/AndroidManifest.xml")
+flow = read("android/java/org/chromium/chrome/browser/tv/TvTorrentFlow.java")
+proton = read("android/java/org/chromium/chrome/browser/tv/torrent/ProtonVpnAppIntegration.java")
+manifest = read("android/java/AndroidManifest.xml")
 player = read("android/java/org/chromium/chrome/browser/tv/TvVideoPlayerDialog.java")
 data_source = read("android/java/org/chromium/chrome/browser/tv/TvTorrentDataSource.java")
 
