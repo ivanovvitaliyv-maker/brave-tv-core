@@ -48,6 +48,7 @@ final class TvMediaPanel {
     private final SharedPreferences mPreferences;
     private int mSeekSeconds;
     private @Nullable AlertDialog mDialog;
+    private @Nullable AlertDialog mSeekDialog;
     private Set<Integer> mActions = Set.of();
     private boolean mControllable;
     private boolean mSuspended;
@@ -173,7 +174,9 @@ final class TvMediaPanel {
         if (mObserver != null) mObserver.stopObserving();
         mTab.removeObserver(mTabObserver);
         if (mDialog != null) mDialog.dismiss();
+        if (mSeekDialog != null) mSeekDialog.dismiss();
         mDialog = null;
+        mSeekDialog = null;
     }
 
     private void updateSeekLabels() {
@@ -184,19 +187,28 @@ final class TvMediaPanel {
 
     private void showSeekIntervalDialog() {
         if (!isUsable()) return;
-        new AlertDialog.Builder(mActivity)
-                .setTitle("Seek interval")
-                .setSingleChoiceItems(
-                        TvMediaSeekSettings.options(),
-                        TvMediaSeekSettings.optionIndex(mSeekSeconds),
-                        (dialog, which) -> {
-                            mSeekSeconds = TvMediaSeekSettings.secondsForOption(which);
-                            mPreferences.edit().putInt("seek_interval_seconds", mSeekSeconds).apply();
-                            updateSeekLabels();
-                            dialog.dismiss();
-                        })
-                .setNegativeButton("Cancel", null)
-                .show();
+        TvBrowserPanel choices =
+                new TvBrowserPanel(
+                        mActivity, "Seek interval", "Choose a skip length", 0);
+        for (int seconds : new int[] {10, 30, 60}) {
+            String label = seconds + " seconds" + (seconds == mSeekSeconds ? " · Selected" : "");
+            choices.addItem(
+                    label,
+                    seconds,
+                    () -> {
+                        mSeekSeconds = seconds;
+                        mPreferences.edit().putInt("seek_interval_seconds", mSeekSeconds).apply();
+                        updateSeekLabels();
+                        if (mSeekDialog != null) mSeekDialog.dismiss();
+                        mSeekDialog = null;
+                    });
+        }
+        mSeekDialog =
+                choices.show(
+                        () -> {
+                            if (mSeekDialog != null) mSeekDialog.dismiss();
+                            mSeekDialog = null;
+                        });
     }
 
     private boolean canSeek(int action) {
