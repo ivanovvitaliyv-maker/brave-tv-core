@@ -29,6 +29,8 @@ checks = {
     "stream status reaches playback controls": "setTorrentStatus" in controls
     and "setTorrentStatus" in media,
     "stream server binds to loopback": 'InetAddress.getByName("127.0.0.1")' in engine,
+    "loopback stream uses a per-session random token": 'mStreamPath = "/stream/" + token' in engine,
+    "local HTTP server limits concurrent clients": "Executors.newFixedThreadPool(4)" in engine,
     "stream server supports byte ranges": "Range" in engine and "Content-Range" in engine,
     "requested pieces are verified before serving": "handle.havePiece(piece)" in engine,
     "VPN loss pauses torrent": "active.pause()" in engine,
@@ -42,6 +44,10 @@ checks = {
     ),
     "seek choices are 10, 30 and 60 seconds": (
         "OPTIONS_SECONDS = {10, 30, 60}" in seek
+    ),
+    "seek selection persists": 'putInt("seek_interval_seconds"' in media,
+    "active torrent can be stopped from playback controls": (
+        '"Stop torrent"' in media and "stopTorrentStream" in controls
     ),
 }
 failed = [name for name, passed in checks.items() if not passed]
