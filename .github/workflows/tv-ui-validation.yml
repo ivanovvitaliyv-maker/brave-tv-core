@@ -29,6 +29,9 @@ on:
       - "android/java/org/chromium/chrome/browser/tv/TvKenBurnsPosterView.java"
       - "android/java/org/chromium/chrome/browser/tv/TvVideoPlayerDialog.java"
       - "android/java/org/chromium/chrome/browser/tv/TvVideoPlayerPolicy.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvStreamBufferPolicy.java"
+      - "android/java/org/chromium/chrome/browser/tv/TvBufferIndicatorView.java"
+      - "tools/tv-tests/TvStreamBufferPolicyContractTest.java"
       - "android/java/org/chromium/chrome/browser/tv/TvDownloadsPanel.java"
       - "tools/tv-tests/TvVideoPlayerPolicyContractTest.java"
       - "tools/tv-tests/TvKenBurnsMotionContractTest.java"
@@ -71,6 +74,8 @@ jobs:
             android/java/org/chromium/chrome/browser/tv/TvKenBurnsPosterView.java
             android/java/org/chromium/chrome/browser/tv/TvVideoPlayerDialog.java
             android/java/org/chromium/chrome/browser/tv/TvVideoPlayerPolicy.java
+            android/java/org/chromium/chrome/browser/tv/TvStreamBufferPolicy.java
+            android/java/org/chromium/chrome/browser/tv/TvBufferIndicatorView.java
             android/java/org/chromium/chrome/browser/tv/TvDownloadsPanel.java
             android/brave_java_sources.gni
             android/javatests/org/chromium/chrome/browser/tv/TvPresentationTest.java
@@ -171,6 +176,17 @@ jobs:
             tools/tv-tests/TvVideoPlayerPolicyContractTest.java
           java -ea -cp "$classes" TvVideoPlayerPolicyContractTest
 
+      - name: Run movie-time stream buffer policy contract tests on the host JVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          classes="$RUNNER_TEMP/tv-stream-buffer-classes"
+          mkdir -p "$classes"
+          javac -Xlint:all -Werror -d "$classes" \
+            android/java/org/chromium/chrome/browser/tv/TvStreamBufferPolicy.java \
+            tools/tv-tests/TvStreamBufferPolicyContractTest.java
+          java -ea -cp "$classes" TvStreamBufferPolicyContractTest
+
       - name: Validate Android XML and TV branding contracts
         shell: bash
         run: |
@@ -228,13 +244,17 @@ jobs:
           for source in ("TvMagnetUri.java", "TvMediaSeekSettings.java",
                          "TvMediaStatus.java", "TvStreamServer.java", "TvPosterResolver.java",
                          "TvKenBurnsMotion.java", "TvKenBurnsPosterView.java",
-                         "TvVideoPlayerDialog.java", "TvVideoPlayerPolicy.java"):
+                         "TvVideoPlayerDialog.java", "TvVideoPlayerPolicy.java",
+                         "TvStreamBufferPolicy.java", "TvBufferIndicatorView.java"):
               assert source in brave_sources, f"TV helper is missing from Brave Android target: {source}"
 
           player = (root / "org/chromium/chrome/browser/tv/TvVideoPlayerDialog.java").read_text()
           downloads = (root / "org/chromium/chrome/browser/tv/TvDownloadsPanel.java").read_text()
           assert "androidx.media3.exoplayer.ExoPlayer" in player
           assert "TvVideoPlayerDialog.show(" in downloads
+          assert "TvStreamBufferPolicy.shouldStartPlayback" in player
+          assert "TvVideoPlayerDialog.showTorrent(" in player
+          assert "TvBufferIndicatorView" in player
           assert "ACTION_VIEW" not in player and "startActivity" not in player
           assert '"//third_party/androidx:exoplayer_java"' in brave_sources
 
