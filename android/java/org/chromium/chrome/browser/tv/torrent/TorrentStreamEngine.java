@@ -5,7 +5,6 @@
 
 package org.chromium.chrome.browser.tv.torrent;
 
-import org.chromium.chrome.browser.tv.TvMagnetUri;
 
 import android.content.Context;
 import android.os.Handler;
@@ -155,7 +154,8 @@ public final class TorrentStreamEngine implements AutoCloseable {
             postError(ErrorCode.VPN_REQUIRED);
             return;
         }
-        if (TvMagnetUri.parse(magnetUri) == null) {
+        if (magnetUri == null || !magnetUri.regionMatches(true, 0, "magnet:?", 0, 8)
+                || magnetUri.length() > 8192) {
             postError(ErrorCode.INVALID_MAGNET);
             return;
         }
