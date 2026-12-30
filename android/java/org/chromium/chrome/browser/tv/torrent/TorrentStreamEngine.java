@@ -32,6 +32,7 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -96,6 +97,7 @@ public final class TorrentStreamEngine implements AutoCloseable {
     private volatile int mVideoFileIndex = -1;
     private volatile String mVideoTitle = "Torrent video";
     private volatile long mVideoSize;
+    private volatile String mStreamPath = "/stream";
     private volatile boolean mClosed;
     private volatile boolean mVpnLossReported;
     private SessionManager mSession;
@@ -247,13 +249,18 @@ public final class TorrentStreamEngine implements AutoCloseable {
             mVideoTitle = candidate.getName();
             startLoopbackServer();
             publishStatus();
-            postStreamReady("http://127.0.0.1:" + mServer.getLocalPort() + "/stream");
+            postStreamReady("http://127.0.0.1:" + mServer.getLocalPort() + mStreamPath);
         } catch (IOException | RuntimeException exception) {
             postError("Unable to prepare torrent stream: " + safeMessage(exception));
         }
     }
 
     private void startLoopbackServer() throws IOException {
+        byte[] tokenBytes = new byte[16];
+        new SecureRandom().nextBytes(tokenBytes);
+        StringBuilder token = new StringBuilder(32);
+        for (byte value : tokenBytes) token.append(String.format(Locale.ROOT, "%02x", value & 0xff));
+        mStreamPath = "/stream/" + token;
         mServer = new ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"));
         mAcceptThread =
                 new Thread(
@@ -282,8 +289,12 @@ public final class TorrentStreamEngine implements AutoCloseable {
             String requestLine = reader.readLine();
             if (requestLine == null) return;
             String[] request = requestLine.split(" ");
-            if (request.length < 2 || !("/stream".equals(request[1]))) {
+            if (request.length < 2 || !mStreamPath.equals(request[1])) {
                 writeResponse(output, 404, "Not Found", "text/plain", 0, null);
+                return;
+            }
+            if (!("GET".equalsIgnoreCase(request[0]) || "HEAD".equalsIgnoreCase(request[0]))) {
+                writeResponse(output, 405, "Method Not Allowed", "text/plain", 0, null);
                 return;
             }
 
@@ -309,13 +320,24 @@ public final class TorrentStreamEngine implements AutoCloseable {
             if (rangeHeader != null) {
                 Matcher matcher = RANGE_PATTERN.matcher(rangeHeader);
                 if (!matcher.matches()) {
-                    writeResponse(output, 416, "Range Not Satisfiable", "text/plain", 0, null);
+                    writeResponse(
+                            output, 416, "Range Not Satisfiable", "text/plain", 0,
+                            "bytes */" + mVideoSize);
                     return;
                 }
-                start = Long.parseLong(matcher.group(1));
-                if (!matcher.group(2).isEmpty()) end = Long.parseLong(matcher.group(2));
+                try {
+                    start = Long.parseLong(matcher.group(1));
+                    if (!matcher.group(2).isEmpty()) end = Long.parseLong(matcher.group(2));
+                } catch (NumberFormatException exception) {
+                    writeResponse(
+                            output, 416, "Range Not Satisfiable", "text/plain", 0,
+                            "bytes */" + mVideoSize);
+                    return;
+                }
                 if (start >= mVideoSize || end < start) {
-                    writeResponse(output, 416, "Range Not Satisfiable", "text/plain", 0, null);
+                    writeResponse(
+                            output, 416, "Range Not Satisfiable", "text/plain", 0,
+                            "bytes */" + mVideoSize);
                     return;
                 }
                 end = Math.min(end, mVideoSize - 1);
