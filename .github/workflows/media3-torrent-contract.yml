@@ -42,6 +42,24 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - name: Compile the Proton app integration against Android SDK APIs
+        shell: bash
+        run: |
+          set -euo pipefail
+          classes="$RUNNER_TEMP/proton-integration-classes"
+          stub="$RUNNER_TEMP/proton-integration-stub"
+          mkdir -p "$classes" "$stub/org/chromium/chrome/browser/tv/torrent"
+          cat > "$stub/org/chromium/chrome/browser/tv/torrent/JlibtorrentTorrentEngine.java" <<'EOF'
+          package org.chromium.chrome.browser.tv.torrent;
+          public final class JlibtorrentTorrentEngine {
+            public interface NetworkGuard {
+              boolean isVpnConnectedAndProtectingProcess();
+            }
+          }
+          EOF
+          javac -cp "$ANDROID_HOME/platforms/android-36/android.jar" -d "$classes" \
+            "$stub/org/chromium/chrome/browser/tv/torrent/JlibtorrentTorrentEngine.java" \
+            android/java/org/chromium/chrome/browser/tv/torrent/ProtonVpnAppIntegration.java
       - name: Set up Gradle
         uses: gradle/gradle-build-action@v3
         with:
