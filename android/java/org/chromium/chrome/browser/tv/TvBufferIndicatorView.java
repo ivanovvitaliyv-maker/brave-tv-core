@@ -78,6 +78,27 @@ public final class TvBufferIndicatorView extends View {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        updateAnimation();
+    }
+
+    @Override
+    protected void onVisibilityChanged(View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (changedView == this) updateAnimation();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        stopAnimation();
+        super.onDetachedFromWindow();
+    }
+
+    private void updateAnimation() {
+        if (getVisibility() != VISIBLE || !isAttachedToWindow()) {
+            stopAnimation();
+            return;
+        }
+        if (mAnimator != null) return;
         mAnimator = ValueAnimator.ofFloat(0f, 1f);
         mAnimator.setDuration(1400L);
         mAnimator.setRepeatCount(ValueAnimator.INFINITE);
@@ -89,13 +110,11 @@ public final class TvBufferIndicatorView extends View {
         mAnimator.start();
     }
 
-    @Override
-    protected void onDetachedFromWindow() {
+    private void stopAnimation() {
         if (mAnimator != null) {
             mAnimator.cancel();
             mAnimator = null;
         }
-        super.onDetachedFromWindow();
     }
 
     private float dp(float value) {
