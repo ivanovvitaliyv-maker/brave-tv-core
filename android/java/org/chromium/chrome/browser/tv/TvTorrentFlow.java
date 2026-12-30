@@ -95,6 +95,12 @@ public final class TvTorrentFlow implements AutoCloseable {
             return;
         }
         mProtonIntegration.clearProtonConfirmation();
+        // If a VPN is already active, go straight to explicit Proton confirmation rather than
+        // forcing the user to reopen the Proton app on every torrent launch.
+        if (mProtonIntegration.isVpnNetworkActive()) {
+            handleProtonReturn();
+            return;
+        }
         showDialog(new AlertDialog.Builder(mActivity)
                 .setTitle("Connect Proton VPN")
                 .setMessage("Connect using the official Proton VPN app. In Android VPN settings, select Proton as Always-on VPN and enable \"Block connections without VPN\". Also make sure Brave TV is not excluded by Proton split tunneling. Return here after connecting.")
