@@ -56,7 +56,7 @@ public final class TvRemoteInputContractTest {
         check(input.activate(TvRemoteInput.Mode.ELEMENTS), "elements mode should activate");
         check(input.onKey(TvRemoteInput.Key.RIGHT, true, 0, false, 10), "right down handled");
         check(input.onKey(TvRemoteInput.Key.RIGHT, false, 0, false, 11), "right up handled");
-        check(input.navigations == 1, "D-pad direction should navigate exactly once");
+        check(target.navigations == 1, "D-pad direction should navigate exactly once");
         input.onKey(TvRemoteInput.Key.SELECT, true, 0, false, 20);
         input.onKey(TvRemoteInput.Key.SELECT, false, 0, false, 21);
         check(target.selections == 1, "OK release should select the focused element");
