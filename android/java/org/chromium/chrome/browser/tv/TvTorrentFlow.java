@@ -303,7 +303,9 @@ public final class TvTorrentFlow implements AutoCloseable {
             mDialog.dismiss();
             mDialog = null;
         }
-        if (!mTransferredToPlayer && mEngine != null) {
+        // The player source and flow share this engine. Closing the flow must stop the
+        // torrent even after hand-off; the source's later close is idempotent.
+        if (mEngine != null) {
             mEngine.close();
             mEngine = null;
         }
