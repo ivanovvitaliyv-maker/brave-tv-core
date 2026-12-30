@@ -52,7 +52,9 @@ checks = {
     "conflicting magnet identities are rejected": "!exactTopic.equals(topic.exactTopic)" in parser,
     "media and torrent strings are localized": "brave_tv_torrent_status" in resources and "brave_tv_media_seek_interval" in resources,
     "active torrent can be stopped from playback controls": (
-        '"Stop torrent"' in media and "stopTorrentStream" in controls
+        "brave_tv_media_stop_torrent" in media
+        and "Stop torrent" in resources
+        and "stopTorrentStream" in controls
     ),
 }
 failed = [name for name, passed in checks.items() if not passed]
