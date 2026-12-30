@@ -6,6 +6,7 @@
 package org.chromium.chrome.browser.tv.torrent;
 
 import android.app.Activity;
+import androidx.annotation.Nullable;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
@@ -14,7 +15,6 @@ import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
-import android.os.Build;
 import android.provider.Settings;
 
 /**
@@ -46,12 +46,7 @@ public final class ProtonVpnAppIntegration implements JlibtorrentTorrentEngine.N
     public boolean isProtonVpnInstalled() {
         try {
             PackageManager packageManager = mContext.getPackageManager();
-            if (Build.VERSION.SDK_INT >= 33) {
-                packageManager.getPackageInfo(
-                        PROTON_PACKAGE, PackageManager.PackageInfoFlags.of(0));
-            } else {
-                packageManager.getPackageInfo(PROTON_PACKAGE, 0);
-            }
+            packageManager.getPackageInfo(PROTON_PACKAGE, 0);
             return true;
         } catch (PackageManager.NameNotFoundException | RuntimeException exception) {
             return false;
