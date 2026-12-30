@@ -67,7 +67,9 @@ public final class TvMagnetUri {
         // Magnet URIs are opaque URIs in java.net.URI; their query-like parameters live in
         // the scheme-specific part rather than URI.getRawQuery().
         String schemeSpecificPart = uri.getRawSchemeSpecificPart();
-        if (schemeSpecificPart == null || !schemeSpecificPart.startsWith("?")) return null;
+        if (schemeSpecificPart == null
+                || !schemeSpecificPart.startsWith("?")
+                || uri.getRawFragment() != null) return null;
         String rawQuery = schemeSpecificPart.substring(1);
 
         String infoHash = null;
