@@ -58,6 +58,7 @@ import java.util.regex.Pattern;
 public final class TorrentStreamEngine implements AutoCloseable {
     private static final Pattern RANGE_PATTERN = Pattern.compile("bytes=(\\d+)-(\\d*)");
     private static final long PIECE_WAIT_TIMEOUT_MS = 180_000;
+    private static final long METADATA_WAIT_TIMEOUT_MS = 60_000;
     private static final int BUFFER_SIZE = 64 * 1024;
     private static final int MAX_REQUEST_LINE_LENGTH = 2048;
     private static final int MAX_HEADER_LINE_LENGTH = 4096;
@@ -76,7 +77,9 @@ public final class TorrentStreamEngine implements AutoCloseable {
         VPN_LOST,
         NO_SUPPORTED_VIDEO,
         STREAM_ERROR,
-        SERVER_STOPPED
+        SERVER_STOPPED,
+        METADATA_TIMEOUT,
+        PIECE_TIMEOUT
     }
 
     public interface Listener {
@@ -117,8 +120,11 @@ public final class TorrentStreamEngine implements AutoCloseable {
     private volatile String mStreamPath = "/stream";
     private volatile boolean mClosed;
     private volatile boolean mVpnLossReported;
+    private volatile boolean mMetadataTimeoutReported;
+    private volatile boolean mPieceTimeoutReported;
+    private volatile long mStartedAtMs;
     private SessionManager mSession;
-    private TorrentInfo mTorrentInfo;
+    private volatile TorrentInfo mTorrentInfo;
     private AlertListener mAlertListener;
     private ServerSocket mServer;
     private Thread mAcceptThread;
@@ -179,7 +185,9 @@ public final class TorrentStreamEngine implements AutoCloseable {
                     if (handle == null || !handle.isValid()) return;
                     mHandle = handle;
                     if (alert.type() == AlertType.METADATA_RECEIVED) {
-                        mEngineExecutor.execute(TorrentStreamEngine.this::prepareStream);
+                        if (!mMetadataTimeoutReported) {
+                            mEngineExecutor.execute(TorrentStreamEngine.this::prepareStream);
+                        }
                     } else if (alert.type() == AlertType.PIECE_FINISHED) {
                         publishStatus();
                     } else if (alert.type() == AlertType.TORRENT_ERROR) {
@@ -191,6 +199,7 @@ public final class TorrentStreamEngine implements AutoCloseable {
             mSession.start();
             // The session uses libtorrent's piece picker. We do not enable sequential download:
             // range requests drive piece deadlines for both initial playback and later seeks.
+            mStartedAtMs = System.currentTimeMillis();
             mSession.download(magnetUri, downloadDirectory, TorrentFlags.AUTO_MANAGED);
             postStatus(new Status("Resolving magnet link", 0f, 0, 0));
             mStatusExecutor.scheduleAtFixedRate(
@@ -204,7 +213,17 @@ public final class TorrentStreamEngine implements AutoCloseable {
                                 postError(ErrorCode.VPN_LOST);
                             }
                         } else if (!mVpnLossReported) {
-                            publishStatus();
+                            if (mTorrentInfo == null
+                                    && !mMetadataTimeoutReported
+                                    && System.currentTimeMillis() - mStartedAtMs
+                                            >= METADATA_WAIT_TIMEOUT_MS) {
+                                mMetadataTimeoutReported = true;
+                                TorrentHandle active = mHandle;
+                                if (active != null && active.isValid()) active.pause();
+                                postError(ErrorCode.METADATA_TIMEOUT);
+                            } else {
+                                publishStatus();
+                            }
                         }
                     },
                     1,
@@ -220,7 +239,8 @@ public final class TorrentStreamEngine implements AutoCloseable {
     }
 
     private void prepareStream() {
-        if (mClosed || !mNetworkGuard.isVpnConnectedAndProtectingProcess()) {
+        if (mClosed || mMetadataTimeoutReported
+                || !mNetworkGuard.isVpnConnectedAndProtectingProcess()) {
             postError(ErrorCode.VPN_LOST);
             stopSession();
             return;
@@ -432,6 +452,11 @@ public final class TorrentStreamEngine implements AutoCloseable {
             // request, including requests made after the viewer seeks forward or backward.
             handle.setPieceDeadline(piece, 0);
             if (System.currentTimeMillis() >= deadline) {
+                if (!mPieceTimeoutReported) {
+                    mPieceTimeoutReported = true;
+                    handle.pause();
+                    postError(ErrorCode.PIECE_TIMEOUT);
+                }
                 throw new IOException("Timed out waiting for the requested video piece.");
             }
             try {
