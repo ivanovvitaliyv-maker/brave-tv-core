@@ -11,9 +11,13 @@ android {
         }
     }
     sourceSets.getByName("main").java.apply {
-        srcDir("../../../android/java/org/chromium/chrome/browser/tv/torrent")
-        srcDir("../../../android/java/org/chromium/chrome/browser/tv")
-        include("**/*.java")
+        // This module lives at repo/torrent-engine/torrent-engine, so two parent levels
+        // reach the repository root. Compile only the production backend's real dependencies.
+        srcDir("../../android/java/org/chromium/chrome/browser/tv/torrent")
+        srcDir("../../android/java/org/chromium/chrome/browser/tv")
+        include("JlibtorrentTorrentEngine.java")
+        include("ProtonVpnAppIntegration.java")
+        include("TvTorrentStreamSource.java")
         include("TvStreamServer.java")
     }
     compileOptions {
