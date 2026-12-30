@@ -5,7 +5,7 @@
 - The TV controls expose a compact **Magnet stream** entry using the existing Compose Material 3 presentation layer.
 - Magnet links are parsed and reconstructed from a bounded allow-list: BTIH (hex/base32) or SHA-256 BTMH, a sanitized display name, and validated HTTP(S)/UDP trackers.
 - The consent screen explains that BitTorrent can upload pieces to other peers and requires the user to start the stream explicitly.
-- Only video files are selected; non-video files receive IGNORE priority.
+- The first browser-native path selects MP4, M4V, WebM or Ogg video; non-video files receive IGNORE priority. Matroska, AVI and MPEG-TS are reserved for the later Media3/ExoPlayer integration.
 - The selected video is served from a loopback-only HTTP server. It supports HEAD, GET, and byte ranges so Chromium's native HTML5 media pipeline can play, pause, report metadata and seek.
 - Each requested byte range is mapped to a libtorrent piece. The piece receives an immediate deadline and is exposed only after libtorrent reports it verified. This supports forward and backward seeking without waiting for earlier pieces.
 - The torrent engine is paused when the VPN guard reports loss of protection.
