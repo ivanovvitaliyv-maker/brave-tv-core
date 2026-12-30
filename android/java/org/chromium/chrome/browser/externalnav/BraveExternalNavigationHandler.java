@@ -11,7 +11,7 @@ import org.chromium.base.ContextUtils;
 import org.chromium.chrome.browser.BraveConstants;
 import org.chromium.chrome.browser.app.BraveActivity;
 import org.chromium.chrome.browser.preferences.BravePrefServiceBridge;
-import org.chromium.chrome.browser.privacy.settings.BravePrivacySettings;
+import org.chromium.chrome.browser.privacy.settings.BravePrivacySettings;\nimport org.chromium.chrome.browser.tv.TvMagnetUri;\nimport org.chromium.chrome.browser.tv.TvTorrentFlow;
 import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.components.external_intents.ExternalNavigationDelegate;
 import org.chromium.components.external_intents.ExternalNavigationHandler;
@@ -33,6 +33,20 @@ public class BraveExternalNavigationHandler extends ExternalNavigationHandler {
     @Override
     public OverrideUrlLoadingResult shouldOverrideUrlLoading(ExternalNavigationParams params) {
         String originalUrl = params.getUrl().getSpec();
+        if (originalUrl.regionMatches(true, 0, "magnet:", 0, 7)
+                && params.isMainFrame()
+                && params.hasUserGesture()
+                && !params.isIncognito()
+                && ContextUtils.activityFromContext(mNavigationDelegate.getContext())
+                        instanceof BraveActivity activity
+                && activity.isTelevision()) {
+            // A TV magnet link is handled in-app; never hand it to an unrelated torrent player.
+            if (TvMagnetUri.parse(originalUrl) == null) {
+                return OverrideUrlLoadingResult.forExternalIntent();
+            }
+            TvTorrentFlow.open(activity, originalUrl);
+            return OverrideUrlLoadingResult.forExternalIntent();
+        }
         if (originalUrl.equalsIgnoreCase("chrome://adblock/")) {
             if (ContextUtils.activityFromContext(mNavigationDelegate.getContext())
                     instanceof BraveActivity activity) {
