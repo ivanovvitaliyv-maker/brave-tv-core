@@ -15,8 +15,6 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
-
-import androidx.annotation.Nullable;
 import android.provider.Settings;
 
 /**
@@ -70,7 +68,6 @@ public final class ProtonVpnAppIntegration implements JlibtorrentTorrentEngine.N
         return getActiveVpnNetwork() != null;
     }
 
-    @Nullable
     private Network getActiveVpnNetwork() {
         if (mConnectivityManager == null) return null;
         try {
