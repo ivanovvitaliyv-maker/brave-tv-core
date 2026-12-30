@@ -63,3 +63,7 @@ jobs:
             android/java/org/chromium/chrome/browser/tv/torrent/TvTorrentStreamSource.java \
             tools/tv-tests/TvTorrentStreamSourceContractTest.java
           java -ea -cp "$classes" TvTorrentStreamSourceContractTest
+          javac -Xlint:all -Werror -d "$classes" \
+            android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java \
+            tools/tv-tests/TvMagnetUriContractTest.java
+          java -ea -cp "$classes" TvMagnetUriContractTest
