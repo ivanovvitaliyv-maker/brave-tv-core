@@ -18,6 +18,7 @@ public final class TvMagnetUriContractTest {
         rejectsNonMagnetAndMissingHash();
         rejectsMalformedAndConflictingHashes();
         rejectsMalformedEscapesAndControlCharacters();
+        rejectsFragments();
         boundsInputAndDisplayName();
         System.out.println("7 magnet URI contract tests passed.");
     }
@@ -69,6 +70,11 @@ public final class TvMagnetUriContractTest {
                 "malformed percent escape must be rejected");
         check(TvMagnetUri.parse("magnet:?xt=urn:btih:" + HEX + "&dn=bad\nname") == null,
                 "raw control characters must be rejected");
+    }
+
+    private static void rejectsFragments() {
+        check(TvMagnetUri.parse("magnet:?xt=urn:btih:" + HEX + "#fragment") == null,
+                "magnet URI fragments must be rejected");
     }
 
     private static void boundsInputAndDisplayName() {
