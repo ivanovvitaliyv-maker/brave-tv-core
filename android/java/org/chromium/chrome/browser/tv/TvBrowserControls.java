@@ -3246,6 +3246,10 @@ public final class TvBrowserControls implements TvRemoteInput.Target {
                     return mActivity.getString(R.string.brave_tv_torrent_error_no_video);
                 case SERVER_STOPPED:
                     return mActivity.getString(R.string.brave_tv_torrent_error_server);
+                case METADATA_TIMEOUT:
+                    return mActivity.getString(R.string.brave_tv_torrent_error_metadata_timeout);
+                case PIECE_TIMEOUT:
+                    return mActivity.getString(R.string.brave_tv_torrent_error_piece_timeout);
                 case ENGINE_ERROR:
                 case STREAM_ERROR:
                 default:
