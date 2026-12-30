@@ -132,7 +132,14 @@ public final class TvTorrentFlow implements AutoCloseable {
                 .setPositiveButton("Proton is connected", (dialog, which) -> {
                     if (mProtonIntegration != null
                             && mProtonIntegration.confirmProtonConnection()) {
-                        requestP2pConsent();
+                        if (mTransferredToPlayer && mEngine != null) {
+                            // A replacement VPN network requires a fresh Proton confirmation.
+                            // Resume the existing torrent session; do not create a second engine.
+                            mEngine.resume();
+                            mActivity.getLifecycle().removeObserver(mLifecycleObserver);
+                        } else {
+                            requestP2pConsent();
+                        }
                     } else {
                         showError("The VPN route is no longer active. Torrent networking remains blocked.");
                         requestProtonProtection();
@@ -247,9 +254,16 @@ public final class TvTorrentFlow implements AutoCloseable {
                 .setTitle("Torrent")
                 .setMessage(message);
         if (canResume) {
-            builder.setPositiveButton("Retry after VPN reconnect", (dialog, which) -> {
-                if (mEngine != null) mEngine.resume();
-            });
+            if (mProtonIntegration != null) {
+                builder.setPositiveButton("Reconnect Proton VPN", (dialog, which) -> {
+                    mActivity.getLifecycle().addObserver(mLifecycleObserver);
+                    requestProtonProtection();
+                });
+            } else {
+                builder.setPositiveButton("Retry after VPN reconnect", (dialog, which) -> {
+                    if (mEngine != null) mEngine.resume();
+                });
+            }
             builder.setNegativeButton("Stop", (dialog, which) -> close());
         } else {
             builder.setPositiveButton("OK", (dialog, which) -> close());
