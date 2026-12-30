@@ -5,6 +5,7 @@
 
 package org.chromium.chrome.browser.tv;
 
+import android.net.Uri;
 import android.text.format.Formatter;
 
 import androidx.annotation.Nullable;
@@ -24,6 +25,7 @@ import org.chromium.components.offline_items_collection.OfflineItemState;
 import org.chromium.components.offline_items_collection.OpenParams;
 import org.chromium.components.offline_items_collection.UpdateDelta;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -35,6 +37,7 @@ import java.util.function.Consumer;
 final class TvDownloadsPanel implements OfflineContentProvider.Observer {
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
     static final int PAGE_SIZE = 8;
+    private static final int ACTION_PLAY_VIDEO = -1;
 
     private final BraveActivity mActivity;
     private final TvBrowserSession mSession;
@@ -222,6 +225,28 @@ final class TvDownloadsPanel implements OfflineContentProvider.Observer {
         return item.title + "\n" + status(item);
     }
 
+    private static boolean isVideoDownload(OfflineItem item) {
+        if (item.mimeType != null && item.mimeType.toLowerCase(java.util.Locale.ROOT).startsWith("video/")) {
+            return readableFile(item.filePath);
+        }
+        if (item.filePath == null) return false;
+        String name = item.filePath.toLowerCase(java.util.Locale.ROOT);
+        return (name.endsWith(".mp4") || name.endsWith(".m4v") || name.endsWith(".mkv")
+                || name.endsWith(".webm") || name.endsWith(".mov") || name.endsWith(".avi")
+                || name.endsWith(".mpg") || name.endsWith(".mpeg") || name.endsWith(".ts"))
+                && readableFile(item.filePath);
+    }
+
+    private static boolean readableFile(String path) {
+        if (path == null || path.isEmpty()) return false;
+        try {
+            File file = new File(path).getCanonicalFile();
+            return file.isFile() && file.canRead() && file.length() > 0;
+        } catch (java.io.IOException ignored) {
+            return false;
+        }
+    }
+
     private static boolean isDangerous(OfflineItem item) {
         return item.isDangerous
                 || DownloadUtils.shouldDisplayDownloadAsDangerous(item.dangerType, item.state);
@@ -236,6 +261,11 @@ final class TvDownloadsPanel implements OfflineContentProvider.Observer {
 
     private boolean available(int action, OfflineItem item) {
         if (!isNormalDownload(item)) return false;
+        if (action == ACTION_PLAY_VIDEO)
+            return item.state == OfflineItemState.COMPLETE
+                    && !item.externallyRemoved
+                    && !isDangerous(item)
+                    && isVideoDownload(item);
         if (action == R.string.brave_tv_open_download)
             return item.state == OfflineItemState.COMPLETE
                     && item.isOpenable
@@ -282,11 +312,17 @@ final class TvDownloadsPanel implements OfflineContentProvider.Observer {
 
     private void showItem(OfflineItem item, String error) {
         mSelected = item.id;
+        int preferredAction = available(ACTION_PLAY_VIDEO, item) ? 0 : R.string.brave_tv_open_download;
         TvBrowserPanel panel =
-                new TvBrowserPanel(mActivity, item.title, error, R.string.brave_tv_open_download);
+                new TvBrowserPanel(mActivity, item.title, error, preferredAction);
         // Announce state transitions without speaking every received-byte update.
         mStatus = panel.addDescription(statusLabel(item), true);
         mProgress = panel.addDescription(progress(item));
+        if (available(ACTION_PLAY_VIDEO, item)) {
+            mDetailActions.put(
+                    ACTION_PLAY_VIDEO,
+                    panel.addItem("Play video", 0, () -> perform(item.id, ACTION_PLAY_VIDEO)));
+        }
         for (int action :
                 new int[] {
                     R.string.brave_tv_open_download,
@@ -349,7 +385,16 @@ final class TvDownloadsPanel implements OfflineContentProvider.Observer {
                         showItem(item, mActivity.getString(R.string.brave_tv_download_changed));
                         return;
                     }
-                    if (action == R.string.brave_tv_open_download) {
+                    if (action == ACTION_PLAY_VIDEO) {
+                        File file = new File(item.filePath);
+                        if (!readableFile(item.filePath)) {
+                            showItem(item, mActivity.getString(R.string.brave_tv_download_missing));
+                            return;
+                        }
+                        TvVideoPlayerDialog.show(
+                                mActivity, Uri.fromFile(file), file, item.title);
+                        mOnClose.run();
+                    } else if (action == R.string.brave_tv_open_download) {
                         mProvider.openItem(new OpenParams(LaunchLocation.DOWNLOAD_HOME), id);
                         mOnClose.run();
                     } else {

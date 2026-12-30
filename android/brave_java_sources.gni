@@ -308,6 +308,8 @@ brave_java_sources = [
   "../../brave/android/java/org/chromium/chrome/browser/tv/TvPosterResolver.java",
   "../../brave/android/java/org/chromium/chrome/browser/tv/TvKenBurnsMotion.java",
   "../../brave/android/java/org/chromium/chrome/browser/tv/TvKenBurnsPosterView.java",
+  "../../brave/android/java/org/chromium/chrome/browser/tv/TvVideoPlayerDialog.java",
+  "../../brave/android/java/org/chromium/chrome/browser/tv/TvVideoPlayerPolicy.java",
   "../../brave/android/java/org/chromium/chrome/browser/tv/TvMediaSeekSettings.java",
   "../../brave/android/java/org/chromium/chrome/browser/tv/TvMediaStatus.java",
   "../../brave/android/java/org/chromium/chrome/browser/tv/TvMagnetUri.java",
@@ -439,6 +441,7 @@ brave_java_base_module_sources = [
 
 brave_java_base_module_deps = [
   "//base:split_compat_java",
+  "//third_party/androidx:exoplayer_java",
   "//brave/third_party/android_deps:com_wireguard_android_java",
   "//third_party/androidx:androidx_core_core_java",
   "//third_party/androidx:androidx_lifecycle_lifecycle_livedata_core_java",

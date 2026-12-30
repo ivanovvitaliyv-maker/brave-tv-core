@@ -15,11 +15,11 @@ When a movie file is selected from a torrent or local source:
    `_poster` / `.poster` sidecar, then conventional `poster`, `folder`, `cover`, or
    `movie` artwork.
 3. Do not select unrelated screenshots, subtitles, or images belonging to another movie.
-4. Inspect candidate dimensions before decoding. Prefer the largest image that is sufficient for
-   the current display resolution and whose aspect ratio is closest to the target display area.
-   Never stretch artwork; use a centred crop or fit treatment as appropriate.
-5. Decode with sampling so a very large poster does not consume excessive memory. Cache the
-   decoded result for the current movie and release it when the movie changes or the player closes.
+4. Inspect candidate dimensions before decoding. Preserve the resolver's filename priority, then
+   sample the selected candidate for the current display resolution. Never stretch artwork; use
+   a centred crop or fit treatment as appropriate.
+5. Decode off the UI thread with sampling so a very large poster does not consume excessive memory.
+   Hold only the current movie's decoded bitmap and release it when the movie changes or the player closes.
 6. If no suitable local artwork exists, use a plain dark Material 3 surface. Do not fetch artwork
    from an external service or send the movie title to a third party automatically.
 
@@ -42,9 +42,10 @@ optional restrained blur. It must remain legible behind the player surface and a
 ## Playback controls
 
 - Keep the video unobstructed while playing.
-- Controls are hidden by default and appear on D-pad/select or an explicit remote action.
-- Use minimal Material 3 surfaces, clear focus indication, large enough TV hit targets, and
-  restrained motion. Avoid dense toolbars and stacked dialogs.
+- Show the controls briefly on initial playback, then hide them after four seconds of play.
+  D-pad/select brings them back; they remain visible while playback is paused.
+- Use minimal Material 3-inspired dark surfaces, clear focus indication, large TV hit targets,
+  and restrained motion. Avoid dense toolbars and stacked dialogs.
 - Seek interval remains selectable: 10, 30, or 60 seconds; default 10 seconds.
 - The poster and loading indicator must not intercept remote input or steal playback focus.
 
@@ -53,17 +54,34 @@ optional restrained blur. It must remain legible behind the player surface and a
 - Apply a slow 20-second, linear, auto-reversing Ken Burns movement to the poster image only.
 - Scale gently from 100% to a maximum of 108%, with horizontal travel capped at 1.5% of the playback area width.
 - Keep the dark scrim stationary; the centred loading indicator belongs to the player layer and must remain stationary.
-- Run only during initial movie preparation or active buffering. Stop and reset immediately when playback resumes, an error is shown, artwork is cleared, or the view detaches.
+- Run only during initial movie preparation or active buffering. Stop immediately when playback resumes or an error is shown. Preserve the last animation position for a later rebuffer instead of snapping back; reset only when artwork is cleared or replaced. Detaching pauses the animator.
 - Never animate, transform, tint, or otherwise modify the video surface.
 - Do not animate when no poster is available; retain the plain dark background and normal loading indicator.
 
 ## Implementation boundary and current status
 
-`TvPosterResolver` currently discovers likely local sidecar image files and is covered by host-JVM
-tests. It does not yet decode artwork, compare image dimensions, render a poster background, or
-show a player buffering indicator. Those pieces belong in the dedicated player surface after the
-torrent engine and playback lifecycle are integrated. The browser's existing web MediaSession
-panel is not a substitute for that player.
+The dedicated player is implemented as `TvVideoPlayerDialog`, backed by Chromium's AndroidX
+Media3 ExoPlayer target (`//third_party/androidx:exoplayer_java`). It is shown as a full-screen
+dialog over the existing `BraveActivity`; it does not launch an external app or system player.
+
+- A transparent `TextureView` displays the video above the poster layer, allowing the poster to
+  remain visible while the first frame is prepared and during rebuffering.
+- Poster lookup and bitmap decoding run off the UI thread. Candidate artwork is sampled for the
+  current TV display and rendered with centre-crop; no artwork is fetched remotely.
+- Ken Burns runs only on the poster while preparing/buffering. The scrim and centred spinner are
+  independent layers; the video texture is never transformed.
+- Initial preparation shows the spinner immediately; rebuffering is debounced for 350 ms.
+- TV controls support close, play/pause/replay, backward/forward seeking, subtitle toggle, and
+  the persistent 10/30/60-second seek interval. Controls auto-hide after four seconds of play.
+- Embedded text tracks are supported by Media3; matching local `.srt` and `.vtt` sidecars are
+  attached when a downloaded movie has one beside it.
+- Completed video downloads expose a `Play video` action in the TV Downloads panel and play
+  inside this dialog. The public `show()` API also accepts a `TvStreamServer` loopback URL, so the
+  future torrent file-selection flow can open the same in-app player without an architectural swap.
+
+The browser's existing web MediaSession panel remains separate from this dedicated movie player.
+The torrent engine and magnet-selection UI are not yet integrated, so magnet playback is not
+claimed end-to-end. Full Chromium/Android build, APK and physical-device validation remain pending.
 
 ## Acceptance checks
 
@@ -71,10 +89,10 @@ panel is not a substitute for that player.
 - Unrelated image files are ignored and parent directories are not searched.
 - High-resolution artwork is sampled down for the TV display without stretching.
 - Ken Burns motion is applied to the poster only, never the video.
-- Motion runs only while loading/buffering and stops on resume, error, poster removal, or detach.
+- Motion runs only while loading/buffering, pauses on resume/error/detach, and resumes from its previous position on a later buffer. Clearing/replacing the poster resets it.
 - Zoom and pan remain within the tested bounds; spinner and scrim remain stationary.
 - Artwork remains visible during initial prepare and rebuffer.
-- One small spinner is centred, appears only after the rebuffer debounce, and disappears on resume.
+- One small spinner is centred, appears immediately for initial preparation, is debounced for rebuffering, and disappears as soon as video frames resume.
 - No spinner text or extra buffering chrome appears.
 - No artwork, metadata, or title is fetched remotely without an explicit user action.
 - Player controls remain minimal, remote navigable, and consistent with Material 3.

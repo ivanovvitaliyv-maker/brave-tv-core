@@ -29,6 +29,7 @@ public final class TvKenBurnsPosterView extends FrameLayout {
     private final View mScrim;
     private ValueAnimator mAnimator;
     private boolean mLoading;
+    private float mMotionFraction;
 
     public TvKenBurnsPosterView(Context context) {
         this(context, null);
@@ -56,9 +57,15 @@ public final class TvKenBurnsPosterView extends FrameLayout {
 
     /** Supplies an already resolution-aware, sampled bitmap; null clears the artwork. */
     public void setPoster(Bitmap bitmap) {
+        boolean hadPoster = mPoster.getDrawable() != null;
         mPoster.setImageBitmap(bitmap);
-        if (bitmap == null) stopMotion();
-        else if (mLoading && isAttachedToWindow()) startMotion();
+        if (bitmap == null) {
+            stopMotion();
+            resetMotion();
+        } else {
+            if (!hadPoster) resetMotion();
+            if (mLoading && isAttachedToWindow()) startMotion();
+        }
     }
 
     /** The player calls true only for initial prepare/rebuffer, false on playback or error. */
@@ -74,13 +81,14 @@ public final class TvKenBurnsPosterView extends FrameLayout {
 
     private void startMotion() {
         if (mAnimator != null || mPoster.getDrawable() == null) return;
-        mAnimator = ValueAnimator.ofFloat(0.0f, 1.0f);
+        mAnimator = ValueAnimator.ofFloat(mMotionFraction, 1.0f, 0.0f);
         mAnimator.setDuration(ANIMATION_DURATION_MS);
         mAnimator.setRepeatCount(ValueAnimator.INFINITE);
         mAnimator.setRepeatMode(ValueAnimator.REVERSE);
         mAnimator.setInterpolator(new LinearInterpolator());
         mAnimator.addUpdateListener(animation -> {
             float fraction = (float) animation.getAnimatedValue();
+            mMotionFraction = fraction;
             mPoster.setScaleX(TvKenBurnsMotion.scale(fraction));
             mPoster.setScaleY(TvKenBurnsMotion.scale(fraction));
             mPoster.setTranslationX(
@@ -94,6 +102,10 @@ public final class TvKenBurnsPosterView extends FrameLayout {
             mAnimator.cancel();
             mAnimator = null;
         }
+    }
+
+    private void resetMotion() {
+        mMotionFraction = 0.0f;
         mPoster.setScaleX(1.0f);
         mPoster.setScaleY(1.0f);
         mPoster.setTranslationX(0.0f);
