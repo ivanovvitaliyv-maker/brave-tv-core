@@ -34,6 +34,9 @@ public final class ProtonVpnAppIntegration implements JlibtorrentTorrentEngine.N
     private final Context mContext;
     private final ConnectivityManager mConnectivityManager;
     private volatile boolean mUserConfirmedProtonConnection;
+    // Bind confirmation to the exact VPN Network observed on return from Proton. If Android
+    // replaces the tunnel (including a switch to another VPN), confirmation expires.
+    private volatile Network mConfirmedVpnNetwork;
 
     public ProtonVpnAppIntegration(Context context) {
         if (context == null) throw new IllegalArgumentException("Context is required");
@@ -64,37 +67,57 @@ public final class ProtonVpnAppIntegration implements JlibtorrentTorrentEngine.N
      * <p>If Brave TV is excluded by Proton split tunneling, its default network will not satisfy
      * this check and torrent activity remains blocked.
      */
-    public boolean isVpnNetworkActive() {
-        if (mConnectivityManager == null) return false;
+    private Network getActiveVpnNetwork() {
+        if (mConnectivityManager == null) return null;
         try {
             Network activeNetwork = mConnectivityManager.getActiveNetwork();
-            if (activeNetwork == null) return false;
+            if (activeNetwork == null) return null;
             NetworkCapabilities capabilities =
                     mConnectivityManager.getNetworkCapabilities(activeNetwork);
-            return capabilities != null
-                    && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
-                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+            if (capabilities == null
+                    || !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                    || !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                return null;
+            }
+            return activeNetwork;
         } catch (RuntimeException exception) {
-            return false;
+            return null;
         }
     }
 
-    /** Called only after the user confirms Proton displays Connected in its own app. */
+    public boolean isVpnNetworkActive() {
+        return getActiveVpnNetwork() != null;
+    }
+
+    /**
+     * Called only after the user confirms Proton displays Connected in its own app.
+     *
+     * <p>The Android public SDK confirms that this process is on a VPN transport, but does not
+     * expose the VPN provider package or the lockdown setting to ordinary apps. This therefore
+     * records the exact VPN Network observed at confirmation; it is not cryptographic proof that
+     * the provider is Proton. Android Always-on + lockdown remains the system-level leak barrier.
+     */
     public boolean confirmProtonConnection() {
-        boolean confirmed = isProtonVpnInstalled() && isVpnNetworkActive();
+        Network activeVpn = getActiveVpnNetwork();
+        boolean confirmed = isProtonVpnInstalled() && activeVpn != null;
+        mConfirmedVpnNetwork = confirmed ? activeVpn : null;
         mUserConfirmedProtonConnection = confirmed;
         return confirmed;
     }
 
     public void clearProtonConfirmation() {
         mUserConfirmedProtonConnection = false;
+        mConfirmedVpnNetwork = null;
     }
 
     @Override
     public boolean isVpnConnectedAndProtectingProcess() {
+        Network confirmed = mConfirmedVpnNetwork;
+        Network active = getActiveVpnNetwork();
         return mUserConfirmedProtonConnection
-                && isProtonVpnInstalled()
-                && isVpnNetworkActive();
+                && confirmed != null
+                && confirmed.equals(active)
+                && isProtonVpnInstalled();
     }
 
     /** Opens the official Proton VPN app. Returns false if Android cannot launch it. */
