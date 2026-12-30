@@ -5,6 +5,8 @@
 
 package org.chromium.chrome.browser.tv;
 
+import androidx.media3.common.C;
+
 /** Time-based buffering thresholds shared by the TV player and torrent stream adapter. */
 public final class TvStreamBufferPolicy {
     public static final long INITIAL_START_BUFFER_MS = 150_000L;
@@ -19,7 +21,18 @@ public final class TvStreamBufferPolicy {
     private TvStreamBufferPolicy() {}
 
     public static boolean shouldStartPlayback(long bufferedAheadMs) {
-        return bufferedAheadMs >= INITIAL_START_BUFFER_MS;
+        return shouldStartPlayback(bufferedAheadMs, C.TIME_UNSET);
+    }
+
+    /** Short movies may start once their entire remaining duration is buffered. */
+    public static boolean shouldStartPlayback(long bufferedAheadMs, long durationMs) {
+        long required = durationMs > 0L
+                ? Math.min(INITIAL_START_BUFFER_MS, durationMs) : INITIAL_START_BUFFER_MS;
+        return bufferedAheadMs >= required;
+    }
+
+    public static boolean isFullyBuffered(long bufferedPositionMs, long durationMs) {
+        return durationMs > 0L && bufferedPositionMs >= durationMs;
     }
 
     /** Hysteresis prevents the hourglass flickering around the two-minute boundary. */
